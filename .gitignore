@@ -1,0 +1,9 @@
+build/
+__pycache__/
+# written into the sources by build.sh
+*/testrom/*.p
+*/testrom/*.lst
+*/testrom/bootcfg.inc
+atari-2600/testrom/screen.inc
+channelf/testrom/font.inc
+nes/testrom/font.inc

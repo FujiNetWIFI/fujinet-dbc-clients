@@ -8,18 +8,19 @@
 # for the OS7 BIOS the clients use for everything; a 32K window affords C.
 #
 # Environment overrides:
-#   Z88DK      z88dk root      (default ~/Workspace/z88dk)
+#   Z88DK      z88dk root      (default ~/Workspace/z88dk, else PATH)
 #   OS7LIB     os7lib checkout (default ~/Workspace/os7lib)
 #   BOOT_HOST  fujiboot's host slot   (default 0)
 #   BOOT_PATH  fujiboot's image path  (default /soak.bin)
 
 set -euo pipefail
 cd "$(dirname "$0")"
+. ../common/env.sh
+use_fw
+FWCART=$FW/pico/coleco
+use_z88dk
 
-Z88DK=${Z88DK:-$HOME/Workspace/z88dk}
 OS7LIB=${OS7LIB:-$HOME/Workspace/os7lib}
-export ZCCCFG="$Z88DK/lib/config"
-export PATH="$Z88DK/bin:$PATH"
 
 WINDOW=32768
 ROM_TOP=0x7800
@@ -27,7 +28,6 @@ CLAIM_OFF=0x7CFC
 # appmake's fences are absolute console addresses, not image offsets.
 FENCE=0xF800
 
-[ -x "$Z88DK/bin/zcc" ] || { echo "no zcc at $Z88DK/bin/zcc" >&2; exit 1; }
 [ -f "$OS7LIB/os7.lib" ] || { echo "no os7.lib at $OS7LIB" >&2; exit 1; }
 
 mkdir -p build
@@ -80,7 +80,7 @@ build_one() {
         "$name.c" $SHARED -o "../$name" -create-app)
     mv "build/$name.rom" "build/$name.bin" 2>/dev/null || \
         mv "build/$name" "build/$name.bin"
-    python3 tools/checkrom.py --stamp "build/$name.bin"
+    python3 "$FWCART/tools/checkrom.py" --stamp "build/$name.bin"
 }
 
 targets=("$@")

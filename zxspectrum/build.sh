@@ -5,8 +5,11 @@
 # Needs z88dk.
 set -euo pipefail
 HERE=$(cd "$(dirname "$0")" && pwd)
-Z88DK=${Z88DK:-$HOME/Workspace/z88dk}
-ASM=$Z88DK/bin/z88dk-z80asm
+. "$HERE/../common/env.sh"
+use_fw
+FWCART=$FW/pico/zxspectrum
+use_z88dk
+ASM=z88dk-z80asm
 GEN=$HERE/build/gen
 CLIENT=$HERE/build/client
 mkdir -p "$GEN" "$HERE/build/rom" "$CLIENT"
@@ -20,7 +23,7 @@ client() {
 }
 
 tool mkfont "$HERE/rom/font.txt" "$GEN/font.inc" "$GEN/font.bin"
-tool snfont "$HERE/../roms/spectranet.bin" "$GEN/font42.bin"
+tool snfont "$FW/pico/roms/spectranet.bin" "$GEN/font42.bin"
 tool mkpattern "$GEN/pattern.inc" 4096
 
 # The ROM: three 4K pages, a SECTION each.

@@ -7,18 +7,18 @@
 # Everything lands in build/: z88dk writes zcc_opt.def into its working
 # directory, so it runs from build/obj/<client>.
 #
-# Environment: Z88DK (default ~/Workspace/z88dk), BOOT_HOST (default 0),
+# Environment: Z88DK (default ~/Workspace/z88dk, else PATH), BOOT_HOST (default 0),
 # BOOT_PATH (default /soak.bin) for fujiboot, BOOT2_PATH (default
 # /sms/alexkidd.bin) for fujibank.
 
 set -euo pipefail
 cd "$(dirname "$0")"
+. ../common/env.sh
+use_fw
+FWCART=$FW/pico/sms
+use_z88dk
 ROOT=$PWD
 
-Z88DK=${Z88DK:-$HOME/Workspace/z88dk}
-export ZCCCFG="$Z88DK/lib/config"
-export PATH="$Z88DK/bin:$PATH"
-[ -x "$Z88DK/bin/zcc" ] || { echo "no zcc at $Z88DK/bin/zcc" >&2; exit 1; }
 
 mkdir -p build/gen build/obj
 
@@ -35,7 +35,6 @@ EOC
 build_loader() {
     z88dk-z80asm -b -O"$ROOT/build/obj" -o=loader.bin testrom/loader.asm
     cp build/obj/loader.bin build/loader.bin
-    python3 tools/mkloaderh.py build/loader.bin > build/gen/smsloaderrom.h
 }
 
 SHARED="fujidisp.c fujilib.c fujiin.c"
@@ -49,7 +48,7 @@ build_one() {
     (cd "$obj" && zcc +sms -O2 -I"$ROOT/testrom" -I"$ROOT/build/gen" -m \
         -pragma-define:CRT_ENABLE_STDIO=0 -pragma-define:CLIB_FOPEN_MAX=0 \
         "${src[@]}" -o "$name" -create-app)
-    python3 tools/checkrom.py --stamp "$obj/$name.sms" "build/$name.sms"
+    python3 "$FWCART/tools/checkrom.py" --stamp "$obj/$name.sms" "build/$name.sms"
     if [ "$name" = fujibank ]; then
         python3 - "build/$name.sms" <<'EOP'
 import sys
@@ -61,7 +60,7 @@ for b in (2, 3, 4):
     img += bank
 open(sys.argv[1], "wb").write(img)
 EOP
-        python3 tools/checkrom.py "build/$name.sms"
+        python3 "$FWCART/tools/checkrom.py" "build/$name.sms"
     fi
 }
 

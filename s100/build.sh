@@ -3,8 +3,9 @@
 # Needs z88dk; z88dk-z80asm -m8080 refuses any Z80-only instruction.
 set -euo pipefail
 HERE=$(cd "$(dirname "$0")" && pwd)
-Z88DK=${Z88DK:-$HOME/Workspace/z88dk}
-ASM=$Z88DK/bin/z88dk-z80asm
+. "$HERE/../common/env.sh"
+use_z88dk
+ASM=z88dk-z80asm
 OUT=$HERE/build/client
 COMMON_CLIENT=$HERE/../common/client
 mkdir -p "$OUT"
@@ -22,5 +23,5 @@ mv "$OUT/BOOTCHECK.COM" "$OUT/bootcheck.bin"
 python3 -I -c 'import sys; t = b"FUJINET S-100 FNBIOS LST TEST\r\n\x1a"; open(sys.argv[1], "wb").write(t + b"\x1a" * (128 - len(t)))' "$OUT/HELLO.TXT"
 mv "$OUT/LOADER.COM" "$OUT/loader.bin"
 
-# The boot page and the card's images, for build-cart.sh and the SIMH graft.
-python3 -I "$HERE/tools/mkpage.py" "$HERE/build/gen" "$HERE/client/bootpage.asm" "$OUT/loader.bin"
+# The boot page and its patch sites, which the firmware serves with the loader.
+python3 -I "$HERE/tools/mkpage.py" "$OUT" "$HERE/client/bootpage.asm"

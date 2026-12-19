@@ -7,6 +7,9 @@
 #   BOOT_HOST=0 BOOT_PATH=/hello.nes ./build.sh fujiboot
 set -euo pipefail
 cd "$(dirname "$0")"
+. ../common/env.sh
+use_fw
+FWCART=$FW/pico/nes
 
 CA65="${CA65:-ca65}"
 LD65="${LD65:-ld65}"
@@ -33,11 +36,11 @@ for c in "${clients[@]}"; do
     if [ "$c" = loader ]; then
         asm loader
         "$LD65" -C testrom/loader.cfg -o build/loader.bin -m build/loader.map build/loader.o
-        python3 tools/checkrom.py --loader build/loader.bin
+        python3 "$FWCART/tools/checkrom.py" --loader build/loader.bin
         continue
     fi
     asm "$c"; asm nesinit; asm fujilib; asm fujidisp
     "$LD65" -C testrom/nes.cfg -o "build/$c.nes" -m "build/$c.map" \
         "build/$c.o" build/nesinit.o build/fujilib.o build/fujidisp.o
-    python3 tools/checkrom.py --claim --map "build/$c.map" "build/$c.nes"
+    python3 "$FWCART/tools/checkrom.py" --claim --map "build/$c.map" "build/$c.nes"
 done
