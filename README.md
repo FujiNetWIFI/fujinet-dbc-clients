@@ -16,6 +16,8 @@ blocks, boot ROMs, and the bring-up clients such as `hello`, `fujitest` and `fuj
 - CI builds every cart against firmware `master`, nightly as well, so a header change there
   shows up here. A pull request builds against the open fujinet-firmware pull request from
   the same branch name, if there is one: open both from one branch to change an address.
+- A push to `main` sends the ROMs the firmware embeds, listed in `roms.txt`, to its
+  `pico/roms/` in a pull request from `dbc-clients-autorun`, when any of them differ.
 
 ## Build
 
