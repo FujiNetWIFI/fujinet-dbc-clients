@@ -81,6 +81,24 @@ jobs:
       - name: Build
         run: make ${{ matrix.cart }}
 
+      - name: Collect the ROMs the firmware embeds
+        id: roms
+        shell: bash
+        run: |
+          mkdir -p out/roms
+          while read -r src dst; do
+            case $src in "${{ matrix.cart }}"/*) cp "$src" "out/roms/$dst" ;; esac
+          done < <(grep -v '^#' roms.txt)
+          ls out/roms
+          echo "any=$([ -n "$(ls out/roms)" ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
+
+      - name: Upload the ROMs
+        if: steps.roms.outputs.any == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: roms-${{ matrix.cart }}
+          path: out/roms/
+
       # The 2650's return stack is 8 entries deep and on chip -- a call graph deeper than that
       # silently corrupts returns. Every client must stay within it.
       - name: Check the 8-deep call stack
@@ -123,3 +141,106 @@ jobs:
           make -C "$FW/pico/o2/firmware/host_test"
           "$FW/pico/o2/build/host_test/test_o2map" build/hello.bin build/fujitest.bin \
               build/fujiboot.bin build/fujicfg.bin build/apptest.bin build/appmount.bin
+
+  # Runs can finish out of order; only the one for main's newest commit updates the firmware PR.
+  newest:
+    needs: build
+    if: github.repository == 'FujiNetWIFI/fujinet-dbc-clients' && github.ref == 'refs/heads/main' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+    runs-on: ubuntu-latest
+    outputs:
+      newest: ${{ steps.tip.outputs.newest }}
+    steps:
+      - id: tip
+        run: |
+          tip=$(git ls-remote "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" refs/heads/main | cut -f1)
+          echo "newest=$([ "$tip" = "$GITHUB_SHA" ] && echo true || echo false)" >> "$GITHUB_OUTPUT"
+
+  # Sends the ROMs to fujinet-firmware's pico/roms/ in a pull request, when any differ.
+  firmware-pr:
+    needs: newest
+    if: needs.newest.outputs.newest == 'true'
+    runs-on: ubuntu-latest
+
+    concurrency:
+      group: firmware-pr
+      cancel-in-progress: false
+
+    env:
+      REPO: FujiNetWIFI/fujinet-firmware
+      BRANCH: dbc-clients-autorun
+      DIR: pico/roms
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: roms-*
+          merge-multiple: true
+          path: roms
+
+      - uses: actions/create-github-app-token@v2
+        id: app
+        with:
+          app-id: ${{ secrets.FIRMWARE_APP_ID }}
+          private-key: ${{ secrets.FIRMWARE_APP_KEY }}
+          owner: FujiNetWIFI
+          repositories: fujinet-firmware
+
+      - name: Copy the ROMs into fujinet-firmware
+        id: copy
+        env:
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+        run: |
+          git clone --depth 1 --filter=blob:none --sparse --branch master \
+            "https://x-access-token:${GH_TOKEN}@github.com/${REPO}.git" fw
+          git -C fw sparse-checkout set $DIR
+          git -C fw checkout -b "$BRANCH"
+          # Every ROM roms.txt names, or the firmware would keep a stale one.
+          grep -v '^#' roms.txt | while read -r src dst; do
+            [ -f "roms/$dst" ] || { echo "::error::$dst was not built"; exit 1; }
+            cp "roms/$dst" "fw/$DIR/$dst"
+          done
+          git -C fw add $DIR
+          echo "changed=$(git -C fw diff --cached --quiet && echo false || echo true)" >> "$GITHUB_OUTPUT"
+
+      - name: Open or update the firmware PR
+        if: steps.copy.outputs.changed == 'true'
+        env:
+          GH_TOKEN: ${{ steps.app.outputs.token }}
+          BEFORE: ${{ github.event.before }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          title="[pico] Update the console ROMs to fujinet-dbc-clients $(git rev-parse --short HEAD)"
+          git -C fw -c user.name='${{ steps.app.outputs.app-slug }}[bot]' \
+            -c user.email='347466050+${{ steps.app.outputs.app-slug }}[bot]@users.noreply.github.com' \
+            commit -q -m "$title"
+          git -C fw push -q --force origin "$BRANCH"
+
+          # The commit list starts where the last merged PR's ROMs came from.
+          prs=$(gh api "repos/$REPO/pulls?head=${REPO%%/*}:$BRANCH&state=all&per_page=100")
+          open=$(jq -r '[.[] | select(.state == "open")][0].number // empty' <<<"$prs")
+          marker() {
+            jq -r "$2" <<<"$prs" | sed -n "s/.*<!-- $1: \([0-9a-f]\{40\}\) -->.*/\1/p" | head -1
+          }
+          base=$(marker clients '[.[] | select(.merged_at)] | sort_by(.merged_at) | last | .body // ""')
+          [ -n "$base" ] || base=$(marker base 'sort_by(.created_at) | last | .body // ""')
+          [ -n "$base" ] || base=$BEFORE
+          range=("$base..HEAD")
+          git cat-file -e "$base^{commit}" 2>/dev/null || range=(-1 HEAD)
+
+          body=$(printf '%s\n\n%s\n\n%s\n\n<!-- base: %s -->\n<!-- clients: %s -->\n' \
+            "ROMs built by [fujinet-dbc-clients CI]($RUN_URL) from ${GITHUB_REPOSITORY}@$(git rev-parse HEAD)." \
+            "fujinet-dbc-clients commits:" \
+            "$(git log --format="- ${GITHUB_REPOSITORY}@%h %s" "${range[@]}" |
+               sed "s|(#\([0-9]*\))|(${GITHUB_REPOSITORY}#\1)|g")" \
+            "$base" "$(git rev-parse HEAD)")
+
+          if [ -n "$open" ]; then
+            gh api -X PATCH "repos/$REPO/pulls/$open" -f title="$title" -f body="$body" --jq .html_url
+          else
+            gh api "repos/$REPO/pulls" -f head="$BRANCH" -f base=master \
+              -f title="$title" -f body="$body" --jq .html_url
+          fi
