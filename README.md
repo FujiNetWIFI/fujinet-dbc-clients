@@ -1,0 +1,39 @@
+# fujinet-dbc-clients
+
+The code that runs on the console side of FujiNet's Direct Bus Controllers (DBCs), the
+cartridge, card and expansion-bus firmware in
+[fujinet-firmware](https://github.com/FujiNetWIFI/fujinet-firmware)'s `pico/`: loaders, boot
+blocks, boot ROMs, and the bring-up clients such as `hello`, `fujitest` and `fujiboot`.
+
+## How it fits
+
+- Each directory is the console side of a fujinet-firmware `pico/<cart>/`, moved here with
+  its history (FujiNetWIFI/fujinet-firmware#2686).
+- The firmware owns each DBC's `fuji_mailbox.h` and the tools that check console code
+  against it (`checkrom.py`, `checkdefs.py` and others), which other repos' builds run too.
+  The builds here run them from a fujinet-firmware checkout, so a `firmware/include/` or
+  `tools/` path in a comment here may be in the firmware's `pico/<cart>/`.
+- CI builds every cart against firmware `master`, nightly as well, so a header change there
+  shows up here. A pull request builds against the open fujinet-firmware pull request from
+  the same branch name, if there is one: open both from one branch to change an address.
+
+## Build
+
+```sh
+make                # every cart
+make nes            # one
+```
+
+`FW` names the fujinet-firmware checkout, default `../fujinet-firmware`. The toolchains
+(cc65, z88dk, Macroassembler AS and zmac) are all in the defoogi image CI uses:
+
+```sh
+docker run --rm -v "$PWD":/src -v "$FW":/fw -e FW=/fw -w /src fozztexx/defoogi:1.4.9 make
+```
+
+The ColecoVision clients also need [os7lib](https://github.com/tschak909/os7lib), built with
+its `make`; `OS7LIB` names it, default `~/Workspace/os7lib`.
+
+## License
+
+GPL-3.0, as fujinet-firmware. The firmware's vendored tools, such as 7800sign, keep their own.

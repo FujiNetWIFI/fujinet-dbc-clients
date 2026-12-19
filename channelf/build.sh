@@ -5,11 +5,14 @@
 set -euo pipefail
 
 cd "$(dirname "$0")"
+. ../common/env.sh
+use_fw
+FWCART=$FW/pico/channelf
 ASL="${ASL:-$HOME/asl/asl}"
-P2BIN="${P2BIN:-$HOME/asl/p2bin}"
+[ -x "$ASL" ] || ASL=$(command -v asl) || { echo "build.sh: no asl (Macroassembler AS)" >&2; exit 1; }
+P2BIN="${P2BIN:-$(dirname "$ASL")/p2bin}"
 ROM_BASE=0x800
 
-[ -x "$ASL" ]   || { echo "build.sh: no assembler at $ASL" >&2; exit 1; }
 [ -x "$P2BIN" ] || { echo "build.sh: no p2bin at $P2BIN" >&2; exit 1; }
 
 mkdir -p build
@@ -42,5 +45,5 @@ for c in "${clients[@]}"; do
     "$P2BIN" "testrom/$c.p" "build/$c.bin" -r "$ROM_BASE-$rom_end" -l 0xff -q
     mv -f "testrom/$c.lst" "build/$c.lst" 2>/dev/null || true
     rm -f "testrom/$c.p"
-    python3 tools/checkrom.py "build/$c.bin" $claim
+    python3 "$FWCART/tools/checkrom.py" "build/$c.bin" $claim
 done

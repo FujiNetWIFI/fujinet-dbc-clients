@@ -8,6 +8,9 @@
 # Each client is build/<name>.bin, served by the cart and taken by MAME's -cart.
 set -euo pipefail
 cd "$(dirname "$0")"
+. ../common/env.sh
+use_fw
+FWCART=$FW/pico/atari-5200
 
 command -v ca65 >/dev/null || { echo "build.sh: no ca65 (cc65)" >&2; exit 1; }
 mkdir -p build/gen build/obj
@@ -18,7 +21,7 @@ cat > build/gen/bootcfg.inc <<EOC
 BOOTHST = ${BOOT_HOST:-0}
 .define BOOTPATH "${BOOT_PATH:-/soak.bin}"
 EOC
-python3 tools/checkdefs.py
+python3 "$FWCART/tools/checkdefs.py" testrom/fujinet.inc
 
 SHARED="a52init fujidisp fujilib"
 
@@ -32,7 +35,7 @@ build_one() {
     done
     ld65 -C "$cfg" -m "build/obj/$name.map" -Ln "build/obj/$name.lbl" -o "build/$name.bin" "${objs[@]}"
     [ "$name" = fujibank ] && build_bank0
-    python3 tools/checkrom.py --claim --map "build/obj/$name.map" "build/$name.bin"
+    python3 "$FWCART/tools/checkrom.py" --claim --map "build/obj/$name.map" "build/$name.bin"
 }
 
 # fujibank's bank 0: its own $A000-$AFFF, linked against the common code's

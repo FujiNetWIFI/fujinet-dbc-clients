@@ -10,6 +10,9 @@
 # (what MAME's -cart takes).
 set -euo pipefail
 cd "$(dirname "$0")"
+. ../common/env.sh
+use_fw
+FWCART=$FW/pico/atari-7800
 ROOT=$PWD
 
 command -v ca65 >/dev/null || { echo "build.sh: no ca65 (cc65)" >&2; exit 1; }
@@ -30,14 +33,14 @@ asm() {
 build_loader() {
     asm loader
     ld65 -C testrom/loader.cfg -m build/obj/loader.map -o build/loader.bin build/obj/loader.o
-    python3 tools/checkrom.py --loader --map build/obj/loader.map build/loader.bin
-    python3 tools/mkloaderh.py build/loader.bin > build/gen/a78loaderrom.h
+    python3 "$FWCART/tools/checkrom.py" --loader --map build/obj/loader.map build/loader.bin
 }
 
 build_bootblk() {
     asm bootblk
     ld65 -C testrom/bootblk.cfg -o build/bootblk.bin build/obj/bootblk.o
-    python3 tools/mkbootblk.py build/bootblk.bin build/gen/a78bootblk.h
+    # Signed into build/bootblk.signed, the block the firmware serves at power-on.
+    python3 "$FWCART/tools/mkbootblk.py" build/bootblk.bin build/gen/a78bootblk.h
 }
 
 SHARED="a78init fujidisp fujilib"
@@ -55,7 +58,7 @@ build_one() {
     done
     ld65 -C "$cfg" -m "build/obj/$name.map" -o "build/$name.bin" "${objs[@]}"
     [ "$name" = fujiboot ] && [ "${BOOT_DIRECT:-0}" != 0 ] && notia=
-    python3 tools/checkrom.py --claim $notia --map "build/obj/$name.map" "build/$name.bin"
+    python3 "$FWCART/tools/checkrom.py" --claim $notia --map "build/obj/$name.map" "build/$name.bin"
     python3 tools/mka78.py "build/$name.bin" "build/$name.a78" "FUJINET $name"
 }
 

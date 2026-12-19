@@ -14,6 +14,9 @@
 
 set -euo pipefail
 cd "$(dirname "$0")"
+. ../common/env.sh
+use_fw
+FWCART=$FW/pico/arcadia
 
 CLAIM_OFF=$((0x1CFC))
 
@@ -51,14 +54,14 @@ build_one() {
     $P2BIN "build/$name.p" "build/$name.flat" \
         -r "\$0000-\$$(printf '%04X' $((0x3000 + pages * 0x800 - 1)))" -l 0
     if [ "$pages" -gt 0 ]; then
-        python3 tools/mkimage.py --pages "$pages" "build/$name.flat" "build/$name.bin"
+        python3 "$FWCART/tools/mkimage.py" --pages "$pages" "build/$name.flat" "build/$name.bin"
     else
-        python3 tools/mkimage.py "build/$name.flat" "build/$name.bin"
+        python3 "$FWCART/tools/mkimage.py" "build/$name.flat" "build/$name.bin"
     fi
     printf 'FUJI' | dd of="build/$name.bin" bs=1 seek=$CLAIM_OFF \
         conv=notrunc status=none
     rm -f "build/$name.p" "build/$name.flat"
-    python3 tools/checkrom.py "build/$name.bin"
+    python3 "$FWCART/tools/checkrom.py" "build/$name.bin"
 }
 
 clients=("$@")

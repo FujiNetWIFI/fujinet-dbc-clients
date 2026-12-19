@@ -5,7 +5,7 @@
 #
 # Output: build/<client>.bin, always exactly 8192 bytes: the assembled code,
 # zero-padded, with the mailbox pages cleared and the "FUJI" claim signature
-# stamped at 0x1CFC (see firmware/include/fuji_mailbox.h), then checked by
+# stamped at 0x1CFC (see the firmware's fuji_mailbox.h), then checked by
 # checkrom.py.
 #
 # Two special clients build banked images (protocol v2):
@@ -19,29 +19,16 @@
 
 set -euo pipefail
 cd "$(dirname "$0")"
+. ../common/env.sh
+use_fw
+FWCART=$FW/pico/astrocade
 
 WINDOW=8192
 CLAIM_OFF=$((0x1CFC))
 ROM_TOP=$((0x1B00))
 
-# zmac: PATH first, then the vendored source (built on demand -- see
-# tools/zmac/PROVENANCE.md).
-find_zmac() {
-    if command -v zmac >/dev/null 2>&1; then
-        echo zmac
-        return
-    fi
-    local tree="$PWD/tools/zmac"
-    if [ ! -x "$tree/zmac" ]; then
-        # zmac.c is checked in; keep it newer than zmac.y so make never
-        # wants yacc.
-        touch "$tree/zmac.c"
-        make -C "$tree" zmac >/dev/null
-    fi
-    echo "$tree/zmac"
-}
-
-ZMAC=$(find_zmac)
+ZMAC=${ZMAC:-zmac}
+command -v "$ZMAC" >/dev/null || { echo "build.sh: no zmac 1.3; set ZMAC=" >&2; exit 1; }
 mkdir -p build
 
 # fujiboot's baked-in target, regenerated every run.
@@ -74,7 +61,7 @@ build_one() {
     printf 'FUJI' | dd of="build/$name.bin" bs=1 seek=$CLAIM_OFF \
         conv=notrunc status=none
     rm -f "build/$name.raw"
-    python3 tools/checkrom.py "build/$name.bin"
+    python3 "$FWCART/tools/checkrom.py" "build/$name.bin"
 }
 
 # The APPBANK self-test: an ordinary 8K client, then pages appended.
@@ -83,7 +70,7 @@ build_fujibank() {
     python3 tools/mkbanked.py build/fujibank.bin build/fujibank.bin \
         --pages "${BANK_PAGES:-8}"
     python3 tools/mkbanked.py --verify build/fujibank.bin
-    python3 tools/checkrom.py --banked build/fujibank.bin
+    python3 "$FWCART/tools/checkrom.py" --banked build/fujibank.bin
 }
 
 # The game-mapper self-test, both sizes from one source.
@@ -106,7 +93,7 @@ build_gamebank() {
         python3 tools/mkgame.py "build/gamebank$v.4k" "build/gamebank$v.bin" \
             --size "${v}k"
         python3 tools/mkgame.py --verify "build/gamebank$v.bin"
-        python3 tools/checkrom.py --game "$v" "build/gamebank$v.bin"
+        python3 "$FWCART/tools/checkrom.py" --game "$v" "build/gamebank$v.bin"
         rm -f "build/gamebank$v.4k"
     done
 }

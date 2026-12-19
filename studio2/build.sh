@@ -11,6 +11,9 @@
 # not FN_FRAMES.
 set -euo pipefail
 cd "$(dirname "$0")"
+. ../common/env.sh
+use_fw
+FWCART=$FW/pico/studio2
 
 ASL=${ASL:-$HOME/asl/asl}
 [ -x "$ASL" ] || ASL=$(command -v asl) || { echo "build.sh: no asl (Macroassembler AS)" >&2; exit 1; }
@@ -23,14 +26,14 @@ BOOTPATH MACRO
         DB      "${BOOT_PATH:-/soak.st2}", 0
         ENDM
 EOC
-python3 tools/checkdefs.py
+python3 "$FWCART/tools/checkdefs.py" testrom/fujinet.inc
 
 build_one() {
     local name=$1 banks=() b nb
     [ -f "testrom/$name.asm" ] || { echo "no testrom/$name.asm" >&2; exit 1; }
     (cd testrom && "$ASL" -q -U -L -i . -i ../build/gen -o "../build/obj/$name.p" \
         -olist "../build/obj/$name.lst" "$name.asm")
-    python3 tools/checkrom.py "build/obj/$name.lst"
+    python3 "$FWCART/tools/checkrom.py" "build/obj/$name.lst"
     # a banked client says how many banks it has; each is the same source
     # assembled again with BANK set, and gives the window its bytes
     nb=$(sed -n 's/^; BANKS: *\([0-9]*\).*/\1/p' "testrom/$name.asm" | head -1)
@@ -39,7 +42,7 @@ build_one() {
             -olist "../build/obj/$name.b$b.lst" "$name.asm")
         banks+=(--bank "build/obj/$name.b$b.p")
     done
-    python3 tools/mkst2.py "build/obj/$name.p" "build/$name.st2" "${banks[@]}"
+    python3 "$FWCART/tools/mkst2.py" "build/obj/$name.p" "build/$name.st2" "${banks[@]}"
 }
 
 targets=("$@")

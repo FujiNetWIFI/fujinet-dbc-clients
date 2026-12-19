@@ -9,6 +9,9 @@
 
 set -euo pipefail
 cd "$(dirname "$0")"
+. ../common/env.sh
+use_fw
+FWCART=$FW/pico/atari-2600
 
 if command -v asl >/dev/null 2>&1; then
     AS=asl P2BIN=p2bin
@@ -23,11 +26,11 @@ mkdir -p build
 
 # The equates mirror the firmware header by hand; a drifted one assembles and
 # runs, talking to a page that decodes nothing.
-python3 tools/checkdefs.py firmware/include/fuji_mailbox.h testrom/fujinet.inc
+python3 "$FWCART/tools/checkdefs.py" "$FWCART/firmware/include/fuji_mailbox.h" testrom/fujinet.inc
 
 # hello's screen, from the same reference renderer test_render.c checks against.
 gen_screen() {
-    python3 tools/vcsfont.py --screen-file testrom/screen.txt > testrom/screen.inc
+    python3 "$FWCART/tools/vcsfont.py" --screen-file testrom/screen.txt > testrom/screen.inc
 }
 
 # "FUJI" at FN_R_CLAIM keeps the mailbox decoding after boot. The fixed half is
@@ -63,7 +66,7 @@ stamp_and_check() {
     size=$(stat -c%s "build/$name.bin")
     printf 'FUJI' | dd of="build/$name.bin" bs=1 seek="$(claim_off "$size")" \
         conv=notrunc status=none
-    python3 tools/checkrom.py "build/$name.bin"
+    python3 "$FWCART/tools/checkrom.py" "build/$name.bin"
     echo "build/$name.bin: $size bytes"
 }
 
@@ -111,7 +114,7 @@ build_hybrid() {
     size=$(stat -c%s "build/$name.bin")
     printf 'FUJI%s' "$board" | dd of="build/$name.bin" bs=1 seek="$(claim_off "$size")" \
         conv=notrunc status=none
-    python3 tools/checkrom.py "build/$name.bin"
+    python3 "$FWCART/tools/checkrom.py" "build/$name.bin"
     echo "build/$name.bin: $size bytes"
 }
 
@@ -122,16 +125,14 @@ build_hybrids() {
     build_hybrid fujihyb-f4sc 8 1 F4
 }
 
-# The Supercharger BIOS: 2K at $F800, packed into the header the firmware bakes.
+# The Supercharger BIOS: 2K at $F800, which the firmware serves for AR games.
 build_arbios() {
     (cd testrom && $AS -q -L arbios.asm)
     mv testrom/arbios.p build/arbios.p
     mv -f testrom/arbios.lst build/arbios.lst 2>/dev/null || true
     $P2BIN build/arbios.p build/arbios.bin -r '$F800-$FFFF' -l 0
     rm -f build/arbios.p
-    mkdir -p build/gen
-    python3 tools/mkbiosh.py build/arbios.bin > build/gen/vcsarbios.h
-    echo "build/gen/vcsarbios.h: from build/arbios.bin"
+    echo "build/arbios.bin: $(stat -c%s build/arbios.bin) bytes"
 }
 
 clients=("$@")
