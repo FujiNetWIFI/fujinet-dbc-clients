@@ -10,7 +10,7 @@ cd "$(dirname "$0")"
 . ../common/env.sh
 use_fw
 FWCART=$FW/pico/nes
-python3 "$FW/pico/common/tools/checkequates.py" nes testrom/fujinet.inc
+python3 ../common/mkequates.py ca65 nes testrom/fuji_mailbox.inc
 
 CA65="${CA65:-ca65}"
 LD65="${LD65:-ld65}"

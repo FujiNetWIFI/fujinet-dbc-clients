@@ -21,7 +21,7 @@ cat > build/gen/bootcfg.inc <<EOC
 BOOTHST = ${BOOT_HOST:-0}
 .define BOOTPATH "${BOOT_PATH:-/soak.bin}"
 EOC
-python3 "$FWCART/tools/checkdefs.py" testrom/fujinet.inc
+python3 ../common/mkequates.py ca65 atari-5200 testrom/fuji_mailbox.inc
 
 SHARED="a52init fujidisp fujilib"
 

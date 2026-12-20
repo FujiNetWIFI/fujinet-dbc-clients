@@ -1,6 +1,6 @@
 /* fujilib.h -- the console's half of the FujiNet mailbox, in C.
  *
- * Mirrors firmware/include/fuji_mailbox.h by hand; keep the two in step.
+ * The mailbox names come from the firmware's fuji_mailbox.h.
  * Console -> cart is a store to a hotspot page; cart -> console is memory the
  * cart paints, read in place.
  */
@@ -8,42 +8,41 @@
 #ifndef FUJILIB_H
 #define FUJILIB_H
 
+#include "fuji_mailbox.h"
+
 #include <stdbool.h>
 
 /* ---- cart -> console ---- */
-#define FN_REPLY     ((volatile unsigned char *)0xB000)     /* 1024 bytes */
-#define FN_REPLY_MAX 1024
+#define FN_REPLY     ((volatile unsigned char *)(FN_ARENA_BASE + FN_R_DATA))     /* 1024 bytes */
+#define FN_REPLY_MAX (FN_R_SLICE_LEN * FN_R_NSLICES)
 
-#define FN_ACKSEQ    (*(volatile unsigned char *)0xB400)
-#define FN_STATUS    (*(volatile unsigned char *)0xB401)
-#define FN_ERRCODE   (*(volatile unsigned char *)0xB402)
-#define FN_REPLYCMD  (*(volatile unsigned char *)0xB403)
-#define FN_RXLEN_LO  (*(volatile unsigned char *)0xB404)
-#define FN_RXLEN_HI  (*(volatile unsigned char *)0xB405)
-#define FN_BOOTSTAT  (*(volatile unsigned char *)0xB406)
-#define FN_BOOTPCT   (*(volatile unsigned char *)0xB407)
-#define FN_BOOTERR   (*(volatile unsigned char *)0xB408)
-#define FN_MAGIC0    (*(volatile unsigned char *)0xB409)
-#define FN_MAGIC1    (*(volatile unsigned char *)0xB40A)
-#define FN_PROTOVER  (*(volatile unsigned char *)0xB40B)
-#define FN_MODE      (*(volatile unsigned char *)0xB412)
-#define FN_LINK      (*(volatile unsigned char *)0xB415)
+#define FN_ACKSEQ    (*(volatile unsigned char *)(FN_ARENA_BASE + FN_R_ACKSEQ))
+#define FN_STATUS    (*(volatile unsigned char *)(FN_ARENA_BASE + FN_R_STATUS))
+#define FN_ERRCODE   (*(volatile unsigned char *)(FN_ARENA_BASE + FN_R_ERR))
+#define FN_REPLYCMD  (*(volatile unsigned char *)(FN_ARENA_BASE + FN_R_REPLY_CMD))
+#define FN_RXLEN_LO  (*(volatile unsigned char *)(FN_ARENA_BASE + FN_R_RXLEN_LO))
+#define FN_RXLEN_HI  (*(volatile unsigned char *)(FN_ARENA_BASE + FN_R_RXLEN_HI))
+#define FN_BOOTSTAT  (*(volatile unsigned char *)(FN_ARENA_BASE + FN_R_BOOT_STATE))
+#define FN_BOOTPCT   (*(volatile unsigned char *)(FN_ARENA_BASE + FN_R_BOOT_PCT))
+#define FN_BOOTERR   (*(volatile unsigned char *)(FN_ARENA_BASE + FN_R_BOOT_ERR))
+#define FN_MAGIC0    (*(volatile unsigned char *)(FN_ARENA_BASE + FN_R_MAGIC0))
+#define FN_MAGIC1    (*(volatile unsigned char *)(FN_ARENA_BASE + FN_R_MAGIC1))
+#define FN_PROTOVER  (*(volatile unsigned char *)(FN_ARENA_BASE + FN_R_PROTO_VER))
+#define FN_MODE      (*(volatile unsigned char *)(FN_ARENA_BASE + FN_R_MODE))
+#define FN_LINK      (*(volatile unsigned char *)(FN_ARENA_BASE + FN_R_LINK))
 
 /* ---- console -> cart: one store per register ---- */
-#define FN_REGSEL    0xB500
-#define FN_TXPAGE    (*(volatile unsigned char *)0xB700)
+#define FN_REGSEL    (FN_ARENA_BASE + FN_H_REGSEL)
+#define FN_TXPAGE    (*(volatile unsigned char *)(FN_ARENA_BASE + FN_H_DATA))
 
-#define FNR_DEVICE   0x00
-#define FNR_CMD      0x01
-#define FNR_NPARAM   0x02
-#define FNR_DATA_RST 0x05
-#define FNR_RXSLICE  0x06
-#define FNR_SEQ      0x10
-#define FNR_BOOTLOCK 0x11
+#define FNR_DEVICE   (FN_REG_DEVICE)
+#define FNR_CMD      (FN_REG_CMD)
+#define FNR_NPARAM   (FN_REG_NPARAM)
+#define FNR_DATA_RST (FN_REG_DATA_RST)
+#define FNR_RXSLICE  (FN_REG_RXSLICE)
+#define FNR_SEQ      (FN_REG_SEQ)
+#define FNR_BOOTLOCK (FN_REG_BOOTLOCK)
 
-#define FN_BOOTLOCK_MAGIC 0xB5
-#define FN_LOADER_BOOT    0xB800
-#define FN_LOADER_CONFIG  0xB803
 
 /* FujiBus */
 #define FN_DEV_FUJINET 0x70
@@ -51,18 +50,18 @@
 #define FN_NAK         0x15
 
 /* fn_commit() results: FN_ERR_* from fuji_mailbox.h, plus our own timeout. */
-#define FN_OK        0
-#define FN_ENOLINK   1
-#define FN_ETIMEOUT  2
-#define FN_EBADFRAME 3
-#define FN_ETOOBIG   4
+#define FN_OK        (FN_ERR_OK)
+#define FN_ENOLINK   (FN_ERR_NOLINK)
+#define FN_ETIMEOUT  (FN_ERR_TIMEOUT)
+#define FN_EBADFRAME (FN_ERR_BADFRAME)
+#define FN_ETOOBIG   (FN_ERR_TOOBIG)
 #define FN_EWAIT     0xFF
 
 /* Boot states */
-#define FNB_IDLE   0
-#define FNB_XFER   1
-#define FNB_READY  2
-#define FNB_FAILED 0x80
+#define FNB_IDLE   (FN_BOOT_IDLE)
+#define FNB_XFER   (FN_BOOT_XFER)
+#define FNB_READY  (FN_BOOT_READY)
+#define FNB_FAILED (FN_BOOT_FAILED)
 
 /* Is a FujiNet cartridge underneath us? */
 bool fn_present(void);

@@ -8,29 +8,30 @@
 ;
 ; Each window: the cart maps SRAM bank LOAD_K behind $8000-$9FFF and drives
 ; the image's bytes there; reading all 8K makes the SRAM latch every one.
-; Mirrors firmware/include/fuji_mailbox.h by hand.
 
-        org     $B800
+        INCLUDE "fuji_mailbox.inc"
 
-ARENA           equ $B000
-LOAD_STATE      equ ARENA + $40D
-LOAD_SEQ        equ ARENA + $410
-HO_C000         equ ARENA + $420
-HO_3E           equ ARENA + $421
-HO_3F           equ ARENA + $422
-HO_VDP          equ ARENA + $423
-HO_MIRROR       equ ARENA + $42E
-HO_FILL         equ ARENA + $432
-REGSEL          equ ARENA + $500
-REG_SLICE_ACK   equ REGSEL + $14
-HOT_CONFIG      equ REGSEL + $FC
-HOT_GO          equ REGSEL + $FD
-HOT_SWAP        equ REGSEL + $FE
+        org     FN_ARENA_BASE + FN_LOADER
 
-LOAD_IDLE       equ 0
-LOAD_WINDOW     equ 1
-LOAD_DONE       equ 2
-LOAD_FAILED     equ $80
+ARENA           equ FN_ARENA_BASE
+LOAD_STATE      equ ARENA + FN_R_LOAD_STATE
+LOAD_SEQ        equ ARENA + FN_R_LOAD_SEQ
+HO_C000         equ ARENA + FN_R_HO_C000
+HO_3E           equ ARENA + FN_R_HO_3E
+HO_3F           equ ARENA + FN_R_HO_3F
+HO_VDP          equ ARENA + FN_R_HO_VDP
+HO_MIRROR       equ ARENA + FN_R_HO_MIRROR
+HO_FILL         equ ARENA + FN_R_HO_FILL
+REGSEL          equ ARENA + FN_H_REGSEL
+REG_SLICE_ACK   equ REGSEL + FN_REG_SLICE_ACK
+HOT_CONFIG      equ REGSEL + FN_HOT_CONFIG
+HOT_GO          equ REGSEL + FN_HOT_GO
+HOT_SWAP        equ REGSEL + FN_HOT_SWAP
+
+LOAD_IDLE       equ FN_LOAD_IDLE
+LOAD_WINDOW     equ FN_LOAD_WINDOW
+LOAD_DONE       equ FN_LOAD_DONE
+LOAD_FAILED     equ FN_LOAD_FAILED
 
 VDP_CTRL        equ $BF
 PSG             equ $7F

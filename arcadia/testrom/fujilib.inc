@@ -1,7 +1,7 @@
 ; fujilib.inc -- 2650 client half of the FujiNet cartridge mailbox.
 ;
-; Hand-mirrors firmware/include/fuji_mailbox.h; keep them in step. Equates are console
-; addresses (image offset + 1000H from image 1000H up). A register write is a read of
+; The mailbox names come from fuji_mailbox.inc, generated from the firmware's
+; fuji_mailbox.h. Equates are console addresses (image offset + 1000H from image 1000H up). A register write is a read of
 ; FNRSEL+reg then FNRDAT+value, back to back: the cart ignores an unpaired REGDATA.
 ;
 ; 2650 rules:
@@ -12,6 +12,8 @@
 ;   - The return stack is the on-chip 8-entry RAS; tools/checkdepth.py enforces it.
 ;   - Clients run with PSL = 02H (COM=1): compares are logical. A load sets CC.
 ;   - DW emits little-endian but indirect pointers are fetched high byte first: use DWBE.
+
+        INCLUDE "fuji_mailbox.inc"
 
 DWBE    MACRO   val             ; big-endian word: what indirection reads
         DB      ((val)>>8)&$FF, (val)&$FF
@@ -25,43 +27,43 @@ SETFSTR MACRO   adr             ; point FNTXSTR at a string (clobbers R0)
         ENDM
 
 ; ---- reply bytes (repainted ROM), console addresses -------------------
-FNRDATA EQU     $2B00           ; 256-byte reply slice
-FNACKSQ EQU     $2C00           ; echoes SEQ when the reply is ready
-FNSTATS EQU     $2C01           ; bit0 link up
-FNERR   EQU     $2C02           ; fb_status_t of the last transaction
-FNREPLY EQU     $2C03           ; 06H ACK / 15H NAK
-FNRXLL  EQU     $2C04           ; reply length, low
-FNRXLH  EQU     $2C05           ; reply length, high
-FNBSTAT EQU     $2C06           ; boot state
-FNBPCT  EQU     $2C07           ; boot progress 0-100
-FNBERR  EQU     $2C08           ; boot error
-FNMAGF  EQU     $2C09           ; 'F'
-FNMAGN  EQU     $2C0A           ; 'N'
-FNPVER  EQU     $2C0B           ; protocol version (2 since APPBANK)
-FNSECHO EQU     $2C0C           ; echoes RXSLICE after each repaint
-FNTIKL  EQU     $2C0E           ; 60 Hz tick, low (read HI, LO, HI)
-FNTIKH  EQU     $2C0F           ; 60 Hz tick, high
+FNRDATA EQU     FN_R_DATA + $1000       ; 256-byte reply slice
+FNACKSQ EQU     FN_R_ACKSEQ + $1000     ; echoes SEQ when the reply is ready
+FNSTATS EQU     FN_R_STATUS + $1000     ; bit0 link up
+FNERR   EQU     FN_R_ERR + $1000        ; fb_status_t of the last transaction
+FNREPLY EQU     FN_R_REPLY_CMD + $1000  ; 06H ACK / 15H NAK
+FNRXLL  EQU     FN_R_RXLEN_LO + $1000   ; reply length, low
+FNRXLH  EQU     FN_R_RXLEN_HI + $1000   ; reply length, high
+FNBSTAT EQU     FN_R_BOOT_STATE + $1000 ; boot state
+FNBPCT  EQU     FN_R_BOOT_PCT + $1000   ; boot progress 0-100
+FNBERR  EQU     FN_R_BOOT_ERR + $1000   ; boot error
+FNMAGF  EQU     FN_R_MAGIC0 + $1000     ; 'F'
+FNMAGN  EQU     FN_R_MAGIC1 + $1000     ; 'N'
+FNPVER  EQU     FN_R_PROTO_VER + $1000  ; protocol version (2 since APPBANK)
+FNSECHO EQU     FN_R_SLICE_ECHO + $1000 ; echoes RXSLICE after each repaint
+FNTIKL  EQU     FN_R_TICK_LO + $1000    ; 60 Hz tick, low (read HI, LO, HI)
+FNTIKH  EQU     FN_R_TICK_HI + $1000    ; 60 Hz tick, high
 
 ; ---- hotspot pages ----------------------------------------------------
-FNRSEL  EQU     $2D00           ; read +reg: arm register
-FNRDAT  EQU     $2E00           ; read +val: armed register = val
-FNDATA  EQU     $2F00           ; read +val: append val to TX stream
-FNSWAP  EQU     $2DFE           ; armed-only: serve the staged image
-FNBANK  EQU     $2D80           ; read +n: APPBANK window shows page n
+FNRSEL  EQU     FN_H_REGSEL + $1000               ; read +reg: arm register
+FNRDAT  EQU     FN_H_REGDATA + $1000              ; read +val: armed register = val
+FNDATA  EQU     FN_H_DATA + $1000                 ; read +val: append val to TX stream
+FNSWAP  EQU     FN_H_REGSEL + FN_HOT_SWAP + $1000 ; armed-only: serve the staged image
+FNBANK  EQU     FN_H_REGSEL + FN_HOT_BANK + $1000 ; read +n: APPBANK window shows page n
 
 ; ---- register numbers -------------------------------------------------
-FRDEVIC EQU     $00
-FRCMD   EQU     $01
-FRNPARM EQU     $02
-FRDATRS EQU     $05
-FRRXSLC EQU     $06
-FRSEQ   EQU     $10
-FRBOOTL EQU     $11             ; BOOTLOCK; magic 0B5H arms the swap
-FRBSEL1 EQU     $12             ; BOOTSEL pair: 0B5H then 4AH on FRBSEL2
-FRBSEL2 EQU     $13
-FRRAMP0 EQU     $14             ; cart RAM pointer = 000H + value
-FRRAMP3 EQU     $17             ; cart RAM pointer = 300H + value
-FRRAMPK EQU     $18             ; each REGDATA stores and advances
+FRDEVIC EQU     FN_REG_DEVICE
+FRCMD   EQU     FN_REG_CMD
+FRNPARM EQU     FN_REG_NPARAM
+FRDATRS EQU     FN_REG_DATA_RST
+FRRXSLC EQU     FN_REG_RXSLICE
+FRSEQ   EQU     FN_REG_SEQ
+FRBOOTL EQU     FN_REG_BOOTLOCK  ; BOOTLOCK; magic 0B5H arms the swap
+FRBSEL1 EQU     FN_REG_BOOTSEL_1 ; BOOTSEL pair: 0B5H then 4AH on FRBSEL2
+FRBSEL2 EQU     FN_REG_BOOTSEL_2
+FRRAMP0 EQU     FN_REG_RAMPTR0   ; cart RAM pointer = 000H + value
+FRRAMP3 EQU     FN_REG_RAMPTR3   ; cart RAM pointer = 300H + value
+FRRAMPK EQU     FN_REG_RAMPOKE   ; each REGDATA stores and advances
 
 ; ---- values -----------------------------------------------------------
 FNDFUJI EQU     $70             ; FujiBus device id of the FujiNet itself
@@ -77,15 +79,15 @@ FCSDPS  EQU     $E4             ; SET_DIRECTORY_POSITION
 FCACK   EQU     $06             ; reply command: ACK
 FCNAK   EQU     $15             ; reply command: NAK
 FMREAD  EQU     1               ; disk access mode: read
-FEOK    EQU     0               ; FNERR values
-FENOLNK EQU     1
-FETMOUT EQU     2
+FEOK    EQU     FN_ERR_OK       ; FNERR values
+FENOLNK EQU     FN_ERR_NOLINK
+FETMOUT EQU     FN_ERR_TIMEOUT
 FETIMO  EQU     $FF             ; helper-local: FNCOMMIT/FNSLICE gave up
-FBIDLE  EQU     0               ; FNBSTAT values
-FBXFER  EQU     1
-FBREADY EQU     2
-FBFAIL  EQU     $80
-FNBLMAG EQU     $B5             ; BOOTLOCK magic
+FBIDLE  EQU     FN_BOOT_IDLE      ; FNBSTAT values
+FBXFER  EQU     FN_BOOT_XFER
+FBREADY EQU     FN_BOOT_READY
+FBFAIL  EQU     FN_BOOT_FAILED
+FNBLMAG EQU     FN_BOOTLOCK_MAGIC ; BOOTLOCK magic
 
 ; ---- RAM the helpers own (zone A scratch; see the client RAM maps) ----
 FSTRP   EQU     $18EB           ; FNTXSTR string pointer, big-endian word

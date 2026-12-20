@@ -1,7 +1,8 @@
 ; ---------------------------------------------------------------------------
 ; fujilib.inc -- the console half of the FujiNet mailbox, in F8 assembly.
 ;
-; Hand-mirrors firmware/include/fuji_mailbox.h; keep the two in step.
+; The mailbox names come from fuji_mailbox.inc, which build.sh generates from
+; the firmware's fuji_mailbox.h.
 ;
 ; Console -> cart is an ordinary store. A register write is one store (address
 ; picks the register, data is the value); DEVICE, CMD and NPARAM are
@@ -16,65 +17,64 @@
 ; anything else: the F8 keeps one return address.
 ; ---------------------------------------------------------------------------
 
-; --- painted status page ($FC00) ---
-FNACKSQ	EQU 0FC00H		; echoes SEQ when the reply is ready
-FNSTATE	EQU 0FC01H		; bit0 link up, bit1 busy
-FNERR	EQU 0FC02H		; FN_ERR_* of the last transaction
-FNRCMD	EQU 0FC03H		; $06 ACK / $15 NAK
-FNRXLO	EQU 0FC04H		; reply length, little-endian
-FNRXHI	EQU 0FC05H
-FNBSTAT	EQU 0FC06H		; boot state
-FNBPCT	EQU 0FC07H		; boot progress, 0-100
-FNBERR	EQU 0FC08H
-FNMAG0	EQU 0FC09H		; 'F'
-FNMAG1	EQU 0FC0AH		; 'N'
-FNPVER	EQU 0FC0BH		; 2 = APPBANK pages and the tick
-FNSECHO	EQU 0FC0CH
-FNTICK	EQU 0FC0EH		; 60 Hz free-running count, LE: read HI, LO, HI
+	INCLUDE "fuji_mailbox.inc"
 
-FNREPLY	EQU 0F800H		; the whole 1K reply, read in place
-FNRSIZE	EQU 0400H
+; --- painted status page ($FC00) ---
+FNACKSQ	EQU FN_ARENA_BASE + FN_R_ACKSEQ     ; echoes SEQ when the reply is ready
+FNSTATE	EQU FN_ARENA_BASE + FN_R_STATUS     ; bit0 link up, bit1 busy
+FNERR	EQU FN_ARENA_BASE + FN_R_ERR          ; FN_ERR_* of the last transaction
+FNRCMD	EQU FN_ARENA_BASE + FN_R_REPLY_CMD   ; $06 ACK / $15 NAK
+FNRXLO	EQU FN_ARENA_BASE + FN_R_RXLEN_LO    ; reply length, little-endian
+FNRXHI	EQU FN_ARENA_BASE + FN_R_RXLEN_HI
+FNBSTAT	EQU FN_ARENA_BASE + FN_R_BOOT_STATE ; boot state
+FNBPCT	EQU FN_ARENA_BASE + FN_R_BOOT_PCT    ; boot progress, 0-100
+FNBERR	EQU FN_ARENA_BASE + FN_R_BOOT_ERR
+FNMAG0	EQU FN_ARENA_BASE + FN_R_MAGIC0      ; 'F'
+FNMAG1	EQU FN_ARENA_BASE + FN_R_MAGIC1      ; 'N'
+FNPVER	EQU FN_ARENA_BASE + FN_R_PROTO_VER   ; 2 = APPBANK pages and the tick
+FNSECHO	EQU FN_ARENA_BASE + FN_R_SLICE_ECHO
+FNTICK	EQU FN_ARENA_BASE + FN_R_TICK_LO     ; 60 Hz free-running count, LE: read HI, LO, HI
+
+FNREPLY	EQU FN_ARENA_BASE + FN_R_DATA ; the whole 1K reply, read in place
+FNRSIZE	EQU FN_R_SLICE_LEN * FN_R_NSLICES
 
 ; --- the ROM window, and the claim that keeps the mailbox alive across a boot ---
-FN_ROM_BASE  EQU 00800H
-FN_ROM_SIZE  EQU 04000H		; 16K
-FN_ROM_CLAIM EQU 03FFCH		; image offset of "FUJI"; console $47FC
 
 ; --- console -> cart ---
-FNREG	EQU 0FD00H		; store V at +n: register n = V
-FNSWAP	EQU 0FDFEH		; store anything: serve the staged image
-FNBANK	EQU 0FD80H		; store anything at +n: APPBANK page n at $4800
+FNREG	EQU FN_ARENA_BASE + FN_H_REGSEL                ; store V at +n: register n = V
+FNSWAP	EQU FN_ARENA_BASE + FN_H_REGSEL + FN_HOT_SWAP ; store anything: serve the staged image
+FNBANK	EQU FN_ARENA_BASE + FN_H_REGSEL + FN_HOT_BANK ; store anything at +n: APPBANK page n at $4800
 
 ; --- APPBANK: 16K fixed + 8K pages, one at a time in the page window ---
-FN_WIN	EQU 04800H		; console address of the selected page
-FN_PGSZ	EQU 02000H		; 8K
-FNTX	EQU 0FF00H		; store anywhere in the page: append
+FN_WIN	EQU FN_APP_WIN              ; console address of the selected page
+FN_PGSZ	EQU FN_APP_PAGE            ; 8K
+FNTX	EQU FN_ARENA_BASE + FN_H_DATA ; store anywhere in the page: append
 
 ; --- register numbers ---
-FR_DEV	EQU 000H
-FR_CMD	EQU 001H
-FR_NPAR	EQU 002H
-FR_DRST	EQU 005H
-FR_SLIC	EQU 006H
-FR_SEQ	EQU 010H
-FR_BLOK	EQU 011H
-FR_BSL1	EQU 012H
-FR_BSL2	EQU 013H
+FR_DEV	EQU FN_REG_DEVICE
+FR_CMD	EQU FN_REG_CMD
+FR_NPAR	EQU FN_REG_NPARAM
+FR_DRST	EQU FN_REG_DATA_RST
+FR_SLIC	EQU FN_REG_RXSLICE
+FR_SEQ	EQU FN_REG_SEQ
+FR_BLOK	EQU FN_REG_BOOTLOCK
+FR_BSL1	EQU FN_REG_BOOTSEL_1
+FR_BSL2	EQU FN_REG_BOOTSEL_2
 
-FN_BLKM	EQU 0B5H		; BOOTLOCK magic
+FN_BLKM	EQU FN_BOOTLOCK_MAGIC ; BOOTLOCK magic
 
 ; --- boot states ---
-FNB_IDL	EQU 0
-FNB_XFR	EQU 1
-FNB_RDY	EQU 2
-FNB_FAIL EQU 080H
+FNB_IDL	EQU FN_BOOT_IDLE
+FNB_XFR	EQU FN_BOOT_XFER
+FNB_RDY	EQU FN_BOOT_READY
+FNB_FAIL EQU FN_BOOT_FAILED
 
 ; --- error codes ---
-FNE_OK	EQU 0
-FNE_NOL	EQU 1
-FNE_TMO	EQU 2
-FNE_BAD	EQU 3
-FNE_BIG	EQU 4
+FNE_OK	EQU FN_ERR_OK
+FNE_NOL	EQU FN_ERR_NOLINK
+FNE_TMO	EQU FN_ERR_TIMEOUT
+FNE_BAD	EQU FN_ERR_BADFRAME
+FNE_BIG	EQU FN_ERR_TOOBIG
 
 ; --- FujiBus devices and the commands this port uses ---
 FD_FUJI	EQU 070H

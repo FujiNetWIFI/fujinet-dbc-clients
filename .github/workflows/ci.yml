@@ -5,9 +5,6 @@ on:
   push:
     branches:
       - main
-  # fujinet-firmware's headers change without a push here
-  schedule:
-    - cron: "23 7 * * *"
   workflow_dispatch:
 
 jobs:
@@ -36,42 +33,19 @@ jobs:
     container:
       image: fozztexx/defoogi:1.4.9
 
-    env:
-      FW: ${{ github.workspace }}/fw
-
     steps:
       - uses: actions/checkout@v4
 
       - name: Mark workspace safe for git
         run: git config --global --add safe.directory "$GITHUB_WORKSPACE"
 
-      # firmware master, or the open fujinet-firmware pull request from this one's branch name
-      # if it is on a branch of that repo or by the same author
-      - name: Check out fujinet-firmware's pico/
+      # FIRMWARE_COMMIT in common/env.sh; the later steps read FW too
+      - name: Fetch the pinned fujinet-firmware
         shell: bash
-        env:
-          GH_TOKEN: ${{ github.token }}
-          HEAD_REF: ${{ github.head_ref }}
-          AUTHOR: ${{ github.event.pull_request.user.login }}
         run: |
-          repo=FujiNetWIFI/fujinet-firmware
-          ref=refs/heads/master
-          if [ -n "$HEAD_REF" ] && [ "$HEAD_REF" != main ] && [ "$HEAD_REF" != master ]; then
-            pr=$(curl -fsSL -H "Authorization: Bearer $GH_TOKEN" \
-                   "https://api.github.com/repos/$repo/pulls?state=open&per_page=100" |
-                 jq -r --arg ref "$HEAD_REF" --arg repo "$repo" --arg author "$AUTHOR" \
-                   '[.[] | select(.head.ref == $ref and
-                       (.head.repo.full_name == $repo or .user.login == $author))][0].number // empty')
-            if [ -n "$pr" ]; then
-              ref=refs/pull/$pr/head
-              echo "::notice::building against $repo#$pr, from branch $HEAD_REF"
-            fi
-          fi
-          git init -q "$FW"
-          git -C "$FW" remote add origin "https://github.com/$repo.git"
-          git -C "$FW" sparse-checkout set pico
-          git -C "$FW" fetch -q --depth 1 --filter=blob:none origin "$ref"
-          git -C "$FW" checkout -q FETCH_HEAD
+          . common/env.sh
+          use_fw
+          echo "FW=$FW" >> "$GITHUB_ENV"
           git -C "$FW" log --oneline -1
 
       - name: Build os7lib

@@ -24,9 +24,8 @@ fi
 
 mkdir -p build
 
-# The equates mirror the firmware header by hand; a drifted one assembles and
-# runs, talking to a page that decodes nothing.
-python3 "$FWCART/tools/checkdefs.py" "$FWCART/firmware/include/fuji_mailbox.h" testrom/fujinet.inc
+# The mailbox equates, from the firmware's header.
+python3 ../common/mkequates.py equ atari-2600 testrom/fuji_mailbox.inc
 
 # hello's screen, from the same reference renderer test_render.c checks against.
 gen_screen() {

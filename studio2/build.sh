@@ -26,7 +26,7 @@ BOOTPATH MACRO
         DB      "${BOOT_PATH:-/soak.st2}", 0
         ENDM
 EOC
-python3 "$FWCART/tools/checkdefs.py" testrom/fujinet.inc
+python3 ../common/mkequates.py equ studio2 testrom/fuji_mailbox.inc fuji_mailbox.h s2_text.h
 
 build_one() {
     local name=$1 banks=() b nb
