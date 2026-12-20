@@ -22,6 +22,7 @@ cd "$(dirname "$0")"
 . ../common/env.sh
 use_fw
 FWCART=$FW/pico/astrocade
+python3 "$FW/pico/common/tools/checkequates.py" astrocade testrom/fujilib.inc
 
 WINDOW=8192
 CLAIM_OFF=$((0x1CFC))

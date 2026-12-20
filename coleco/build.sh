@@ -18,6 +18,7 @@ cd "$(dirname "$0")"
 . ../common/env.sh
 use_fw
 FWCART=$FW/pico/coleco
+python3 "$FW/pico/common/tools/checkequates.py" coleco testrom/fujilib.h
 use_z88dk
 
 OS7LIB=${OS7LIB:-$HOME/Workspace/os7lib}

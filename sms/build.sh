@@ -16,6 +16,7 @@ cd "$(dirname "$0")"
 . ../common/env.sh
 use_fw
 FWCART=$FW/pico/sms
+python3 "$FW/pico/common/tools/checkequates.py" sms testrom/fujilib.h
 use_z88dk
 ROOT=$PWD
 
