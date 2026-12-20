@@ -14,11 +14,10 @@ blocks, boot ROMs, and the bring-up clients such as `hello`, `fujitest` and `fuj
   repos' builds run too.
   The builds here run them from a fujinet-firmware checkout, so a `firmware/include/` or
   `tools/` path in a comment here may be in the firmware's `pico/<cart>/`.
-- CI builds every cart against firmware `master`, nightly as well, so a header change there
-  shows up here. A pull request builds against the open fujinet-firmware pull request from
-  the same branch name, if one is on a branch of that repo or by the same author: open both
-  from one branch to change an address, and merge the firmware one first, or `main` here
-  fails against the old header and sends no ROMs.
+- Every build, CI's included, uses the firmware commit `FIRMWARE_COMMIT` names in
+  `common/env.sh`, so a firmware change reaches the clients only when that pin moves. A
+  mailbox address in use is never moved or reused, only added, so moving the pin forward
+  doesn't break a client; a change that has to break one bumps `FN_PROTO_VER`.
 - A push to `main` sends the ROMs the firmware embeds, listed in `roms.txt`, to its
   `pico/roms/` in a pull request from `dbc-clients-autorun`, when any of them differ.
 
@@ -29,10 +28,12 @@ make                # every cart
 make nes            # one
 ```
 
-`FW` names the fujinet-firmware checkout, default `../fujinet-firmware`. The toolchains
-(cc65, z88dk, Macroassembler AS and zmac) are all in the defoogi image CI uses:
+The first build fetches `FIRMWARE_COMMIT`'s `pico/` into `build/`. To build against another
+fujinet-firmware checkout, such as one with a header change not merged yet, set `FW` to it.
+The toolchains (cc65, z88dk, Macroassembler AS and zmac) are all in the defoogi image CI uses:
 
 ```sh
+docker run --rm -v "$PWD":/src -w /src fozztexx/defoogi:1.4.9 make
 docker run --rm -v "$PWD":/src -v "$FW":/fw -e FW=/fw -w /src fozztexx/defoogi:1.4.9 make
 ```
 
