@@ -1,63 +1,47 @@
 ; fujinet.inc -- the cart's mailbox and the 5200's registers, for ca65.
-; Hand-mirrored from firmware/include/fuji_mailbox.h; tools/checkdefs.py
-; compares them.
+; The mailbox names come from fuji_mailbox.inc, which build.sh generates from
+; the firmware's fuji_mailbox.h.
 ;
 ; Console -> cart is reads only: `lda FN_REGSEL+n` then `lda FN_REGDATA,y`
 ; with the value in Y. Hotspot pages take LDA/LDX/LDY/BIT abs or abs,X/Y
 ; from a page-aligned base, never a store, an RMW or (zp),Y.
 
-FN_REPLY        = $B000         ; 1K reply window
-FN_STATUS       = $B400         ; status page
-FN_REGSEL       = $B500         ; read +n: select register n
-FN_REGDATA      = $B600         ; read +v: the selected register = v
-FN_TXDATA       = $B700         ; read +b: append one TX byte
-FN_STUB         = $B5F0         ; cart-served JMP ($FFFC); swaps when armed
+.include "fuji_mailbox.inc"
+
+FN_REPLY        = FN_ARENA_BASE + FN_R_DATA                 ; 1K reply window
+FN_STATUS       = FN_ARENA_BASE + FN_R_BASE                 ; status page
+FN_REGSEL       = FN_ARENA_BASE + FN_H_REGSEL               ; read +n: select register n
+FN_REGDATA      = FN_ARENA_BASE + FN_H_REGDATA              ; read +v: the selected register = v
+FN_TXDATA       = FN_ARENA_BASE + FN_H_DATA                 ; read +b: append one TX byte
 
 ; status page (FN_R_* - $400)
-FN_ACKSEQ       = FN_STATUS + $00
-FN_STAT         = FN_STATUS + $01
-FN_ERR          = FN_STATUS + $02
-FN_REPLYCMD     = FN_STATUS + $03
-FN_RXLEN        = FN_STATUS + $04
-FN_BOOTSTATE    = FN_STATUS + $06
-FN_BOOTPCT      = FN_STATUS + $07
-FN_BOOTERR      = FN_STATUS + $08
-FN_MAGIC        = FN_STATUS + $09   ; 'F','N'
-FN_PROTOVER     = FN_STATUS + $0B
-FN_MODE         = FN_STATUS + $12
-FN_MAPPER       = FN_STATUS + $14
-FN_LINK         = FN_STATUS + $15
-FN_BOOTGOT      = FN_STATUS + $16
-FN_BOOTTOT      = FN_STATUS + $19
-FN_ARMED        = FN_STATUS + $1C
-FN_STAGED       = FN_STATUS + $1D
-FN_STAGEDKIND   = FN_STATUS + $1E
-FN_STAGEDCRC    = FN_STATUS + $1F
-FN_SWAPS        = FN_STATUS + $23
+FN_ACKSEQ       = FN_ARENA_BASE + FN_R_ACKSEQ
+FN_STAT         = FN_ARENA_BASE + FN_R_STATUS
+FN_ERR          = FN_ARENA_BASE + FN_R_ERR
+FN_REPLYCMD     = FN_ARENA_BASE + FN_R_REPLY_CMD
+FN_RXLEN        = FN_ARENA_BASE + FN_R_RXLEN_LO
+FN_BOOTSTATE    = FN_ARENA_BASE + FN_R_BOOT_STATE
+FN_BOOTPCT      = FN_ARENA_BASE + FN_R_BOOT_PCT
+FN_BOOTERR      = FN_ARENA_BASE + FN_R_BOOT_ERR
+FN_MAGIC        = FN_ARENA_BASE + FN_R_MAGIC0 ; 'F','N'
+FN_PROTOVER     = FN_ARENA_BASE + FN_R_PROTO_VER
+FN_MODE         = FN_ARENA_BASE + FN_R_MODE
+FN_MAPPER       = FN_ARENA_BASE + FN_R_MAPPER
+FN_LINK         = FN_ARENA_BASE + FN_R_LINK
+FN_BOOTGOT      = FN_ARENA_BASE + FN_R_BOOT_GOT0
+FN_BOOTTOT      = FN_ARENA_BASE + FN_R_BOOT_TOT0
+FN_ARMED        = FN_ARENA_BASE + FN_R_ARMED
+FN_STAGED       = FN_ARENA_BASE + FN_R_STAGED
+FN_STAGEDKIND   = FN_ARENA_BASE + FN_R_STAGED_KIND
+FN_STAGEDCRC    = FN_ARENA_BASE + FN_R_STAGED_CRC
+FN_SWAPS        = FN_ARENA_BASE + FN_R_SWAPS
 
 ; registers (read FN_REGSEL + n, then FN_REGDATA + value)
-FN_REG_DEVICE   = $00
-FN_REG_CMD      = $01
-FN_REG_NPARAM   = $02
-FN_REG_DATA_RST = $05
-FN_REG_RXSLICE  = $06
-FN_REG_SEQ      = $10
-FN_REG_BOOTLOCK = $11
-FN_REG_BOOTSEL_1 = $12
-FN_REG_BOOTSEL_2 = $13
-FN_REG_CONFIG   = $14
 
-FN_BOOTLOCK_MAGIC = $B5
-FN_CONFIG_MAGIC = $C5
 
-FN_BOOT_READY   = 2
-FN_BOOT_FAILED  = $80
-FN_MODE_BOOT    = 0
-FN_MODE_GAME    = 2
-FN_MODE_APP     = 3
 
 ; the claim, at $BFE0 in every FujiNet app
-FN_CLAIM        = $BFE0
+FN_CLAIM        = FN_CLAIM_ADDR
 
 ; 5200 hardware
 GTIA            = $C000
@@ -127,7 +111,7 @@ VSERIN          = $0210
 VTIMR4          = $021A
 
 ; client error codes (fujilib.s)
-FNEOK     = 0                   ; FN_ERR_OK
+FNEOK     = FN_ERR_OK
 FNEWAIT   = $FF                 ; the cart never answered at all
 FNENAK    = $EE                 ; the server said NAK
 FNENOC    = $FD                 ; no cartridge answered ('F','N' missing)

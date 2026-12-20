@@ -1,7 +1,7 @@
 ; fujilib.inc -- Z80 client half of the FujiNet cartridge mailbox.
 ;
-; Mirrors firmware/include/fuji_mailbox.h by hand; every equate here is a
-; console address (cart offset + 2000H).
+; The mailbox names come from fuji_mailbox.inc, generated from the firmware's
+; fuji_mailbox.h; every address equate here is a console address (cart offset + 2000H).
 ;
 ; Both directions ride reads: a register write is a read of FNREGSEL+reg then
 ; of FNREGDAT+value, and replies are ROM bytes the cart repaints. The cart
@@ -10,30 +10,32 @@
 ;
 ; Clients run with DI and poll, so I stays 0 and refresh lands in OS ROM.
 
+        INCLUDE "fuji_mailbox.inc"
+
 ; ---- reply bytes (repainted ROM) --------------------------------------
-FNRDATA EQU     3B00H           ; 256-byte reply slice
-FNACKSQ EQU     3C00H           ; echoes SEQ when the reply is ready
-FNSTATS EQU     3C01H           ; bit0 link up
-FNERR   EQU     3C02H           ; fb_status_t of the last transaction
-FNREPLY EQU     3C03H           ; 06H ACK / 15H NAK
-FNRXLL  EQU     3C04H           ; reply length, low
-FNRXLH  EQU     3C05H           ; reply length, high
-FNBSTAT EQU     3C06H           ; boot state
-FNBPCT  EQU     3C07H           ; boot progress 0-100
-FNBERR  EQU     3C08H           ; boot error
-FNMAGF  EQU     3C09H           ; 'F'
-FNMAGN  EQU     3C0AH           ; 'N'
-FNPVER  EQU     3C0BH           ; protocol version
-FNSECHO EQU     3C0CH           ; echoes RXSLICE after each repaint
+FNRDATA EQU     FN_R_DATA + 2000H       ; 256-byte reply slice
+FNACKSQ EQU     FN_R_ACKSEQ + 2000H     ; echoes SEQ when the reply is ready
+FNSTATS EQU     FN_R_STATUS + 2000H     ; bit0 link up
+FNERR   EQU     FN_R_ERR + 2000H        ; fb_status_t of the last transaction
+FNREPLY EQU     FN_R_REPLY_CMD + 2000H  ; 06H ACK / 15H NAK
+FNRXLL  EQU     FN_R_RXLEN_LO + 2000H   ; reply length, low
+FNRXLH  EQU     FN_R_RXLEN_HI + 2000H   ; reply length, high
+FNBSTAT EQU     FN_R_BOOT_STATE + 2000H ; boot state
+FNBPCT  EQU     FN_R_BOOT_PCT + 2000H   ; boot progress 0-100
+FNBERR  EQU     FN_R_BOOT_ERR + 2000H   ; boot error
+FNMAGF  EQU     FN_R_MAGIC0 + 2000H     ; 'F'
+FNMAGN  EQU     FN_R_MAGIC1 + 2000H     ; 'N'
+FNPVER  EQU     FN_R_PROTO_VER + 2000H  ; protocol version
+FNSECHO EQU     FN_R_SLICE_ECHO + 2000H ; echoes RXSLICE after each repaint
 
 ; ---- hotspot pages ----------------------------------------------------
-FNREGSEL EQU    3D00H           ; read +reg: arm register
-FNREGDAT EQU    3E00H           ; read +val: armed register = val
-FNDATA  EQU     3F00H           ; read +val: append val to TX stream
-FNSWAP  EQU     3DFEH           ; armed-only: serve the staged image
-FNRSELP EQU     3DH             ; page bytes of the above (zmac 1.3 has no
-FNRDATP EQU     3EH             ; HIGH operator)
-FNDATAP EQU     3FH
+FNREGSEL EQU    FN_H_REGSEL + 2000H               ; read +reg: arm register
+FNREGDAT EQU    FN_H_REGDATA + 2000H              ; read +val: armed register = val
+FNDATA  EQU     FN_H_DATA + 2000H                 ; read +val: append val to TX stream
+FNSWAP  EQU     FN_H_REGSEL + FN_HOT_SWAP + 2000H ; armed-only: serve the staged image
+FNRSELP EQU     (FN_H_REGSEL + 2000H) >> 8        ; page bytes of the above (zmac 1.3 has no
+FNRDATP EQU     (FN_H_REGDATA + 2000H) >> 8       ; HIGH operator)
+FNDATAP EQU     (FN_H_DATA + 2000H) >> 8
 
 ; ---- bank switching (protocol v2) -------------------------------------
 ; A banked app image is the 8K window plus appended 4K pages; one read maps
@@ -41,8 +43,8 @@ FNDATAP EQU     3FH
 ; the mailbox) never moves. The select completes before the next read and
 ; returns an undefined byte. Do not switch away from the page the PC is in.
 ; On a plain 8K image these reads are no-ops, so probing is safe.
-FNBKSEL EQU     3D80H           ; read +page: map image page into 2000H-2FFFH
-FNBKMAX EQU     112             ; pages 0..111; 3DF0H+ stays reserved
+FNBKSEL EQU     FN_H_REGSEL + FN_HOT_BANK + 2000H ; read +page: map image page into 2000H-2FFFH
+FNBKMAX EQU     FN_APP_MAX_PAGES                  ; pages 0..111; 3DF0H+ stays reserved
                                 ; (3DFEH = FNSWAP)
 
 ; Selecting a page is one instruction. No macro: this file is included after
@@ -56,15 +58,15 @@ FNBKMAX EQU     112             ; pages 0..111; 3DF0H+ stays reserved
 ;       LD      A,(DE)
 
 ; ---- register numbers -------------------------------------------------
-FRDEVIC EQU     00H
-FRCMD   EQU     01H
-FRNPARM EQU     02H
-FRDATRS EQU     05H
-FRRXSLC EQU     06H
-FRSEQ   EQU     10H
-FRBOOTL EQU     11H             ; BOOTLOCK; magic 0B5H arms the swap
-FRBSEL1 EQU     12H             ; BOOTSEL pair: 0B5H then 4AH on FRBSEL2
-FRBSEL2 EQU     13H
+FRDEVIC EQU     FN_REG_DEVICE
+FRCMD   EQU     FN_REG_CMD
+FRNPARM EQU     FN_REG_NPARAM
+FRDATRS EQU     FN_REG_DATA_RST
+FRRXSLC EQU     FN_REG_RXSLICE
+FRSEQ   EQU     FN_REG_SEQ
+FRBOOTL EQU     FN_REG_BOOTLOCK  ; BOOTLOCK; magic 0B5H arms the swap
+FRBSEL1 EQU     FN_REG_BOOTSEL_1 ; BOOTSEL pair: 0B5H then 4AH on FRBSEL2
+FRBSEL2 EQU     FN_REG_BOOTSEL_2
 
 ; ---- values -----------------------------------------------------------
 FNDFUJI EQU     70H             ; FujiBus device id of the FujiNet itself
@@ -80,14 +82,14 @@ FCSDPS  EQU     0E4H            ; SET_DIRECTORY_POSITION
 FCACK   EQU     06H             ; reply command: ACK
 FCNAK   EQU     15H             ; reply command: NAK
 FMREAD  EQU     1               ; disk access mode: read
-FEOK    EQU     0               ; FNERR values
-FENOLNK EQU     1
-FETMOUT EQU     2
-FBIDLE  EQU     0               ; FNBSTAT values
-FBXFER  EQU     1
-FBREADY EQU     2
-FBFAIL  EQU     80H
-FNBLMAG EQU     0B5H            ; BOOTLOCK magic
+FEOK    EQU     FN_ERR_OK         ; FNERR values
+FENOLNK EQU     FN_ERR_NOLINK
+FETMOUT EQU     FN_ERR_TIMEOUT
+FBIDLE  EQU     FN_BOOT_IDLE      ; FNBSTAT values
+FBXFER  EQU     FN_BOOT_XFER
+FBREADY EQU     FN_BOOT_READY
+FBFAIL  EQU     FN_BOOT_FAILED
+FNBLMAG EQU     FN_BOOTLOCK_MAGIC ; BOOTLOCK magic
 
 ; ---- routines ---------------------------------------------------------
 

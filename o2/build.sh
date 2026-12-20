@@ -3,7 +3,7 @@
 set -e
 . "$(dirname "$0")/../common/env.sh"
 use_fw
-python3 "$FW/pico/common/tools/checkequates.py" o2 testrom/o2fuji.inc
+python3 "$(dirname "$0")/../common/mkequates.py" equ o2 testrom/fuji_mailbox.inc
 AS_BIN="${AS_BIN:-$HOME/Workspace/o2workspace/bin}"
 OUT="${OUT:-$PWD/build}"
 mkdir -p "$OUT"

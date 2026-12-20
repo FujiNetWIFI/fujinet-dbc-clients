@@ -159,5 +159,5 @@ ok:     lda     #FNEOK
         sta     PPU_CTRL
         sta     PPU_MASK
         sta     APU_STATUS
-        jmp     FN_LOADER
+        jmp     FN_LDROM
 .endproc

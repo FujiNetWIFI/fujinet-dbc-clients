@@ -16,7 +16,7 @@ cd "$(dirname "$0")"
 . ../common/env.sh
 use_fw
 FWCART=$FW/pico/sms
-python3 "$FW/pico/common/tools/checkequates.py" sms testrom/fujilib.h
+python3 ../common/mkequates.py equ sms testrom/fuji_mailbox.inc
 use_z88dk
 ROOT=$PWD
 
@@ -46,7 +46,8 @@ build_one() {
     rm -rf "$obj" && mkdir -p "$obj"
     src=("$ROOT/testrom/$name.c")
     for f in $SHARED; do src+=("$ROOT/testrom/$f"); done
-    (cd "$obj" && zcc +sms -O2 -I"$ROOT/testrom" -I"$ROOT/build/gen" -m \
+    (cd "$obj" && zcc +sms -O2 -I"$ROOT/testrom" -I"$ROOT/build/gen" \
+        -I"$FWCART/firmware/include" -I"$FW/pico/common/include" -m \
         -pragma-define:CRT_ENABLE_STDIO=0 -pragma-define:CLIB_FOPEN_MAX=0 \
         "${src[@]}" -o "$name" -create-app)
     python3 "$FWCART/tools/checkrom.py" --stamp "$obj/$name.sms" "build/$name.sms"

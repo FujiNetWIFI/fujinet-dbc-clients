@@ -1,8 +1,8 @@
 ;=====================================================================
-; ZXMAIL.INC -- the card's mailbox from the Z80, mirroring the firmware's
-; fuji_mailbox.h and zx_card.h. The card is paged in (MBINIT) with the
-; mailbox at 2000h, slot 2, unless the includer sets MBBASE and MBPORT
-; for slot 1, as the FujiNet ROM does.
+; ZXMAIL.INC -- the card's mailbox from the Z80, with names from fuji_mailbox.inc,
+; which build.sh generates from the firmware's zx_card.h and fuji_mailbox.h. The
+; card is paged in (MBINIT) with the mailbox at 2000h, slot 2, unless the
+; includer sets MBBASE and MBPORT for slot 1, as the FujiNet ROM does.
 ;
 ;   MBINIT page the card in, NZ if there is none. MBBEGIN: A device, E
 ;   command, L params; MBPARB/MBPARW a param in A/HL; MBTX a payload byte.
@@ -11,68 +11,51 @@
 ;   An includer that sets MB_LASTDEV gets each request's device there.
 ;=====================================================================
 
-ZX_PORT_PAGE_A  EQU     283Bh
-ZX_PORT_PAGE_B  EQU     293Bh
-ZX_PORT_CONTROL EQU     2A3Bh
-ZX_PORT_PRINTER EQU     2C3Bh
-ZX_PAGE_ROM     EQU     00h
-ZX_PAGE_CONFIG  EQU     20h
-ZX_PAGE_MAILBOX EQU     48h
-ZX_PAGE_RAM     EQU     0C0h
-ZX_CTL_PAGED    EQU     01h
-ZX_CTL_NMI_DONE EQU     04h
+        INCLUDE "fuji_mailbox.inc"
 
         IFNDEF  MBBASE
-MBBASE          EQU     2000h
+MBBASE          EQU     2 * ZX_SLOT_SIZE
 MBPORT          EQU     ZX_PORT_PAGE_B
         ENDIF
 
-MB_REPLY        EQU     MBBASE
-MB_ACKSEQ       EQU     MBBASE+400h
-MB_STATUS       EQU     MBBASE+401h
-MB_ERR          EQU     MBBASE+402h
-MB_REPLYCMD     EQU     MBBASE+403h
-MB_RXLEN        EQU     MBBASE+404h
-MB_BOOTSTATE    EQU     MBBASE+406h
-MB_BOOTPCT      EQU     MBBASE+407h
-MB_BOOTERR      EQU     MBBASE+408h
-MB_MAGICF       EQU     MBBASE+409h
-MB_MAGICN       EQU     MBBASE+40Ah
-MB_LINK         EQU     MBBASE+415h
-MB_MODEL        EQU     MBBASE+420h
-MB_KIND         EQU     MBBASE+421h
-MB_CMDSEQ       EQU     MBBASE+423h
-MB_CMDERR       EQU     MBBASE+424h
-MB_SETTINGS     EQU     MBBASE+430h
-MB_FORCED       EQU     MBBASE+431h
-MB_PORT7FFD     EQU     MBBASE+435h
-MB_PORT1FFD     EQU     MBBASE+436h
-MB_BORDER       EQU     MBBASE+437h
-MB_REGS         EQU     MBBASE+500h     ; write V to +n: register n = V
-MB_TXDATA       EQU     MBBASE+700h     ; a write appends to the TX stream
+MB_REPLY        EQU     MBBASE + FN_R_DATA
+MB_ACKSEQ       EQU     MBBASE + FN_R_ACKSEQ
+MB_STATUS       EQU     MBBASE + FN_R_STATUS
+MB_ERR          EQU     MBBASE + FN_R_ERR
+MB_REPLYCMD     EQU     MBBASE + FN_R_REPLY_CMD
+MB_RXLEN        EQU     MBBASE + FN_R_RXLEN_LO
+MB_BOOTSTATE    EQU     MBBASE + FN_R_BOOT_STATE
+MB_BOOTPCT      EQU     MBBASE + FN_R_BOOT_PCT
+MB_BOOTERR      EQU     MBBASE + FN_R_BOOT_ERR
+MB_MAGICF       EQU     MBBASE + FN_R_MAGIC0
+MB_MAGICN       EQU     MBBASE + FN_R_MAGIC1
+MB_LINK         EQU     MBBASE + FN_R_LINK
+MB_MODEL        EQU     MBBASE + FN_R_MODEL
+MB_KIND         EQU     MBBASE + FN_R_KIND
+MB_CMDSEQ       EQU     MBBASE + FN_R_CMD_SEQ
+MB_CMDERR       EQU     MBBASE + FN_R_CMD_ERR
+MB_SETTINGS     EQU     MBBASE + FN_R_SETTINGS
+MB_FORCED       EQU     MBBASE + FN_R_FORCED
+MB_PORT7FFD     EQU     MBBASE + FN_R_PORT7FFD
+MB_PORT1FFD     EQU     MBBASE + FN_R_PORT1FFD
+MB_BORDER       EQU     MBBASE + FN_R_BORDER
+MB_REGS         EQU     MBBASE + FN_H_REGSEL ; write V to +n: register n = V
+MB_TXDATA       EQU     MBBASE + FN_H_DATA   ; a write appends to the TX stream
 
-MR_DEVICE       EQU     00h
-MR_CMD          EQU     01h
-MR_NPARAM       EQU     02h
-MR_DATA_RST     EQU     05h
-MR_SEQ          EQU     10h
-MR_CARD_ARG     EQU     14h
-MR_CARD_CMD     EQU     1Ch
-MR_CARD_SEQ     EQU     1Dh
+MR_DEVICE       EQU     FN_REG_DEVICE
+MR_CMD          EQU     FN_REG_CMD
+MR_NPARAM       EQU     FN_REG_NPARAM
+MR_DATA_RST     EQU     FN_REG_DATA_RST
+MR_SEQ          EQU     FN_REG_SEQ
+MR_CARD_ARG     EQU     FN_REG_CARD_ARG
+MR_CARD_CMD     EQU     FN_REG_CARD_CMD
+MR_CARD_SEQ     EQU     FN_REG_CARD_SEQ
 
 MB_ACK          EQU     06h
 MB_DEV_FUJI     EQU     70h
-MB_BOOT_READY   EQU     02h
-MB_BOOT_FAILED  EQU     80h
+MB_BOOT_READY   EQU     FN_BOOT_READY
+MB_BOOT_FAILED  EQU     FN_BOOT_FAILED
 
-ZX_CMD_RESET    EQU     1
-ZX_CMD_SETTINGS EQU     2
-ZX_RESET_BASIC  EQU     0
-ZX_RESET_CONFIG EQU     1
-ZX_RESET_STAGED EQU     2
-ZX_MODEL_48K    EQU     1
-ZX_MODEL_128K   EQU     2
-ZX_MODEL_PLUS3  EQU     3
 
 MBINIT: LD      BC,MBPORT
         LD      A,ZX_PAGE_MAILBOX

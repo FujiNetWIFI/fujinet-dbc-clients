@@ -8,12 +8,12 @@ HERE=$(cd "$(dirname "$0")" && pwd)
 . "$HERE/../common/env.sh"
 use_fw
 FWCART=$FW/pico/zxspectrum
-python3 "$FW/pico/common/tools/checkequates.py" zxspectrum "$HERE/rom/zxmail.inc"
 use_z88dk
 ASM=z88dk-z80asm
 GEN=$HERE/build/gen
 CLIENT=$HERE/build/client
 mkdir -p "$GEN" "$HERE/build/rom" "$CLIENT"
+python3 "$HERE/../common/mkequates.py" equ zxspectrum "$GEN/fuji_mailbox.inc" zx_card.h
 INC=(-I"$HERE/rom" -I"$HERE/client" -I"$GEN")
 
 tool() { python3 -I "$HERE/tools/$1.py" "${@:2}"; }

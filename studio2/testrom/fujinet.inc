@@ -1,7 +1,10 @@
 ; fujinet.inc -- the 1802 side of the FujiNet Studio II cartridge: names.
 ;
-; Mirrors firmware/include/fuji_mailbox.h and s2_text.h by hand;
-; tools/checkdefs.py compares them. Equates only: include before any ORG.
+; The mailbox and text names come from fuji_mailbox.inc, which build.sh
+; generates from the firmware's fuji_mailbox.h and s2_text.h. Equates only:
+; include before any ORG.
+
+        INCLUDE "fuji_mailbox.inc"
 
 ; ---- registers, and the conventions every client keeps ----
 R0      EQU     0       ; DMA pointer: only the ISR sets it
@@ -28,117 +31,88 @@ STACK   EQU     09FFH   ; console RAM is $0800-$09FF, all the app's
 RAMVARS EQU     0800H   ; s2call.inc's and fujilib.inc's variables
 
 ; ---- the arena (fuji_mailbox.h) ----
-FN_REPLY        EQU     0E400H          ; 1K reply window
-FN_STATUS       EQU     0E800H          ; status page
-FN_REGSEL       EQU     0E900H          ; read +n: select register n
-FN_REGDATA      EQU     0EA00H          ; read +v: the selected register = v
-FN_TXDATA       EQU     0EB00H          ; read +b: append one TX byte
-FN_STUB         EQU     0E9F0H          ; SEX RC; RET; $23 -- run with P = C
+FN_REPLY        EQU     FN_ARENA_BASE + FN_R_DATA                 ; 1K reply window
+FN_STATUS       EQU     FN_ARENA_BASE + FN_R_BASE                 ; status page
+FN_REGSEL       EQU     FN_ARENA_BASE + FN_H_REGSEL               ; read +n: select register n
+FN_REGDATA      EQU     FN_ARENA_BASE + FN_H_REGDATA              ; read +v: the selected register = v
+FN_TXDATA       EQU     FN_ARENA_BASE + FN_H_DATA                 ; read +b: append one TX byte
 FN_PARK         EQU     0BH             ; RF.1 between hotspot reads: inert
-FN_RASTER       EQU     0F400H          ; 64x128, 8 bytes a line
+FN_RASTER       EQU     FN_RASTER_BASE  ; 64x128, 8 bytes a line
 
-FN_ACKSEQ       EQU     FN_STATUS+00H
-FN_STAT         EQU     FN_STATUS+01H
-FN_ERR          EQU     FN_STATUS+02H
-FN_REPLYCMD     EQU     FN_STATUS+03H
+FN_ACKSEQ       EQU     FN_ARENA_BASE + FN_R_ACKSEQ
+FN_STAT         EQU     FN_ARENA_BASE + FN_R_STATUS
+FN_ERR          EQU     FN_ARENA_BASE + FN_R_ERR
+FN_REPLYCMD     EQU     FN_ARENA_BASE + FN_R_REPLY_CMD
 FN_RXLEN        EQU     FN_STATUS+04H   ; LE
-FN_BOOTSTATE    EQU     FN_STATUS+06H
-FN_BOOTPCT      EQU     FN_STATUS+07H
-FN_BOOTERR      EQU     FN_STATUS+08H
-FN_MAGIC        EQU     FN_STATUS+09H   ; 'F','N'
-FN_PROTOVER     EQU     FN_STATUS+0BH
-FN_MODE         EQU     FN_STATUS+12H
-FN_LINK         EQU     FN_STATUS+15H
-FN_ARMED        EQU     FN_STATUS+1CH
-FN_STAGED       EQU     FN_STATUS+1DH
-FN_SWAPS        EQU     FN_STATUS+23H
-FN_FRAMES       EQU     FN_STATUS+24H
-FN_COPYDONE     EQU     FN_STATUS+25H   ; protocol 2: COPYs finished, mod 256
+FN_BOOTSTATE    EQU     FN_ARENA_BASE + FN_R_BOOT_STATE
+FN_BOOTPCT      EQU     FN_ARENA_BASE + FN_R_BOOT_PCT
+FN_BOOTERR      EQU     FN_ARENA_BASE + FN_R_BOOT_ERR
+FN_MAGIC        EQU     FN_ARENA_BASE + FN_R_MAGIC0   ; 'F','N'
+FN_PROTOVER     EQU     FN_ARENA_BASE + FN_R_PROTO_VER
+FN_MODE         EQU     FN_ARENA_BASE + FN_R_MODE
+FN_LINK         EQU     FN_ARENA_BASE + FN_R_LINK
+FN_ARMED        EQU     FN_ARENA_BASE + FN_R_ARMED
+FN_STAGED       EQU     FN_ARENA_BASE + FN_R_STAGED
+FN_SWAPS        EQU     FN_ARENA_BASE + FN_R_SWAPS
+FN_FRAMES       EQU     FN_ARENA_BASE + FN_R_FRAMES
+FN_COPYDONE     EQU     FN_ARENA_BASE + FN_R_COPYDONE ; protocol 2: COPYs finished, mod 256
 
-FN_REG_DEVICE   EQU     00H
-FN_REG_CMD      EQU     01H
-FN_REG_NPARAM   EQU     02H
-FN_REG_DATA_RST EQU     05H
-FN_REG_RXSLICE  EQU     06H
-FN_REG_SEQ      EQU     10H
-FN_REG_BOOTLOCK EQU     11H
-FN_REG_BOOTSEL_1 EQU    12H
-FN_REG_BOOTSEL_2 EQU    13H
-FN_REG_CONFIG   EQU     14H
-FN_REG_PTRLO    EQU     18H             ; protocol 2: the poke pointer
-FN_REG_PTRHI    EQU     19H
-FN_REG_POKE     EQU     1AH             ; each REGDATA stores and advances
-FN_REG_CPSRCLO  EQU     1BH             ; COPY: source, destination, length;
-FN_REG_CPSRCHI  EQU     1CH             ; writing CPLENHI runs it
-FN_REG_CPDSTLO  EQU     1DH
-FN_REG_CPDSTHI  EQU     1EH
-FN_REG_CPLENLO  EQU     1FH
-FN_REG_CPLENHI  EQU     20H
-FN_BANKSEL      EQU     FN_REGSEL+80H   ; read +n: bank n in $C400-$CFFF
-FN_BOOTLOCK_MAGIC EQU   0B5H
-FN_CONFIG_MAGIC EQU     0C5H
+FN_BANKSEL      EQU     FN_ARENA_BASE + FN_H_REGSEL + FN_HOT_BANK ; read +n: bank n in $C400-$CFFF
 
-FN_BOOT_IDLE    EQU     0
-FN_BOOT_XFER    EQU     1
-FN_BOOT_READY   EQU     2
-FN_BOOT_FAILED  EQU     80H
-FN_MODE_BOOT    EQU     0
-FN_MODE_GAME    EQU     2
-FN_MODE_APP     EQU     3
-FN_CLAIM        EQU     07FCH           ; "FUJI"
+FN_CLAIM        EQU     FN_CLAIM_ADDR   ; "FUJI"
 
 ; ---- the text engine (s2_text.h) ----
-TX_CURSOR       EQU     0ECH            ; page: read +rc
-TX_PUTC         EQU     0EDH            ; page: read +char
-TX_OP           EQU     0EEH            ; page: read +op
-TX_PARAM        EQU     0EFH            ; page: read +byte
-TOP_CLS         EQU     00H
-TOP_INV_ON      EQU     01H
-TOP_INV_OFF     EQU     02H
-TOP_CLREOL      EQU     03H
-TOP_SCROLL      EQU     04H
-TOP_PRINT       EQU     10H
-TOP_PRINT_PAD   EQU     11H
-TOP_MARQUEE     EQU     20H
-TOP_MQ_OFF      EQU     21H
-TOP_REPEAT      EQU     30H
-TOP_GLYPH       EQU     40H
-TOP_TILE        EQU     41H
-TOP_MOSAIC      EQU     42H
-TOP_IMAGE       EQU     50H             ; protocol 2: graphics (s2_text.h)
-TOP_STAMP       EQU     51H
-TOP_RECT        EQU     52H
-TOP_SPRITE      EQU     53H
-TOP_SPRMOVE     EQU     54H
-TOP_SPRHIDE     EQU     55H
-TOP_VIEW        EQU     56H
-TOP_PTEXT       EQU     57H
-TOP_HOLD        EQU     58H             ; 1: the picture held, 0: let go
-TM_SET          EQU     0               ; modes
-TM_OR           EQU     1
-TM_XOR          EQU     2
-TM_CLEAR        EQU     3
-TM_MASK         EQU     4
-TM_SHORT        EQU     08H             ; PTEXT: the 3x5 font unstretched
-TP_SOLID        EQU     00H             ; RECT patterns, ORed into the mode
-TP_CHECK        EQU     10H
-TP_DASH         EQU     20H
-TP_DOT          EQU     30H
-TP_HATCH        EQU     40H
-TP_VDASH        EQU     50H
-TP_SPARSE       EQU     60H
-TV_INVERT       EQU     01H             ; VIEW flags
-SYM_SPADE       EQU     01H
-SYM_HEART       EQU     02H
-SYM_DIAMOND     EQU     03H
-SYM_CLUB        EQU     04H
-SYM_BLOCK       EQU     05H
-SYM_RIGHT       EQU     06H
-SYM_LEFT        EQU     07H
-SYM_UP          EQU     08H
-SYM_DOWN        EQU     09H
-SYM_TEN         EQU     0AH
-SYM_BACK        EQU     0BH
+TX_CURSOR       EQU     S2T_H_CURSOR    ; page: read +rc
+TX_PUTC         EQU     S2T_H_PUTC      ; page: read +char
+TX_OP           EQU     S2T_H_OP        ; page: read +op
+TX_PARAM        EQU     S2T_H_PARAM     ; page: read +byte
+TOP_CLS         EQU     S2T_OP_CLS
+TOP_INV_ON      EQU     S2T_OP_INV_ON
+TOP_INV_OFF     EQU     S2T_OP_INV_OFF
+TOP_CLREOL      EQU     S2T_OP_CLREOL
+TOP_SCROLL      EQU     S2T_OP_SCROLL
+TOP_PRINT       EQU     S2T_OP_PRINT
+TOP_PRINT_PAD   EQU     S2T_OP_PRINT_PAD
+TOP_MARQUEE     EQU     S2T_OP_MARQUEE
+TOP_MQ_OFF      EQU     S2T_OP_MQ_OFF
+TOP_REPEAT      EQU     S2T_OP_REPEAT
+TOP_GLYPH       EQU     S2T_OP_GLYPH
+TOP_TILE        EQU     S2T_OP_TILE
+TOP_MOSAIC      EQU     S2T_OP_MOSAIC
+TOP_IMAGE       EQU     S2T_OP_IMAGE    ; protocol 2: graphics (s2_text.h)
+TOP_STAMP       EQU     S2T_OP_STAMP
+TOP_RECT        EQU     S2T_OP_RECT
+TOP_SPRITE      EQU     S2T_OP_SPRITE
+TOP_SPRMOVE     EQU     S2T_OP_SPRMOVE
+TOP_SPRHIDE     EQU     S2T_OP_SPRHIDE
+TOP_VIEW        EQU     S2T_OP_VIEW
+TOP_PTEXT       EQU     S2T_OP_PTEXT
+TOP_HOLD        EQU     S2T_OP_HOLD     ; 1: the picture held, 0: let go
+TM_SET          EQU     S2T_SET         ; modes
+TM_OR           EQU     S2T_OR
+TM_XOR          EQU     S2T_XOR
+TM_CLEAR        EQU     S2T_CLEAR
+TM_MASK         EQU     S2T_MASK
+TM_SHORT        EQU     S2T_SHORT       ; PTEXT: the 3x5 font unstretched
+TP_SOLID        EQU     S2T_PAT_SOLID   ; RECT patterns, ORed into the mode
+TP_CHECK        EQU     S2T_PAT_CHECK
+TP_DASH         EQU     S2T_PAT_DASH
+TP_DOT          EQU     S2T_PAT_DOT
+TP_HATCH        EQU     S2T_PAT_HATCH
+TP_VDASH        EQU     S2T_PAT_VDASH
+TP_SPARSE       EQU     S2T_PAT_SPARSE
+TV_INVERT       EQU     S2T_VIEW_INVERT ; VIEW flags
+SYM_SPADE       EQU     S2T_SYM_SPADE
+SYM_HEART       EQU     S2T_SYM_HEART
+SYM_DIAMOND     EQU     S2T_SYM_DIAMOND
+SYM_CLUB        EQU     S2T_SYM_CLUB
+SYM_BLOCK       EQU     S2T_SYM_BLOCK
+SYM_RIGHT       EQU     S2T_SYM_RIGHT
+SYM_LEFT        EQU     S2T_SYM_LEFT
+SYM_UP          EQU     S2T_SYM_UP
+SYM_DOWN        EQU     S2T_SYM_DOWN
+SYM_TEN         EQU     S2T_SYM_TEN
+SYM_BACK        EQU     S2T_SYM_BACK
 
 ; ---- FujiBus (include/fujiDeviceID.h, include/fujiCommandID.h) ----
 FNDEVF          EQU     70H             ; the FUJI device
@@ -149,7 +123,7 @@ FNCSDFP         EQU     0E2H            ; SET_DEVICE_FULLPATH
 FMREAD          EQU     1               ; disk access mode: read
 
 ; ---- what fujilib.inc returns in D ----
-FNEOK           EQU     0               ; FN_ERR_OK
+FNEOK           EQU     FN_ERR_OK
 FNEWAIT         EQU     0FFH            ; the cart never answered at all
 FNENAK          EQU     0EEH            ; the server said NAK
 FNENOC          EQU     0FDH            ; no cartridge answered ('F','N' missing)

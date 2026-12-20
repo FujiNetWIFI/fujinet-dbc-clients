@@ -1,76 +1,55 @@
 ; fujinet.inc -- the cart's mailbox and the 7800's registers, for ca65.
-; Hand-mirrored from firmware/include/fuji_mailbox.h; keep them in step.
+; The mailbox names come from fuji_mailbox.inc, which build.sh generates from
+; the firmware's fuji_mailbox.h.
 ;
 ; Write pages take plain STA/STX/STY only: a read-modify-write instruction
 ; writes the old value first, which the cart sees as a stray event.
 
-FN_LOADER       = $0600         ; the loader (cart-served, 512 bytes)
-FN_LOADER_BOOT  = $0600         ; load the armed image (or CONFIG) and start it
-FN_LOADER_CONFIG = $0603        ; load CONFIG and start it
-FN_REPLY        = $0800         ; 1K reply window
-FN_STATUS       = $0C00         ; status page
-FN_REGSEL       = $0D00         ; write V to +n: register n = V
-FN_TXDATA       = $0F00         ; write anywhere: append one TX byte
+.include "fuji_mailbox.inc"
+
+FN_LOADER       = FN_LOADER_BASE              ; the loader (cart-served, 512 bytes)
+FN_REPLY        = FN_ARENA_BASE + FN_R_DATA   ; 1K reply window
+FN_STATUS       = FN_ARENA_BASE + FN_R_BASE   ; status page
+FN_REGSEL       = FN_ARENA_BASE + FN_H_REGSEL ; write V to +n: register n = V
+FN_TXDATA       = FN_ARENA_BASE + FN_H_DATA   ; write anywhere: append one TX byte
 
 ; status page (FN_R_* - $400)
-FN_ACKSEQ       = FN_STATUS + $00
-FN_STAT         = FN_STATUS + $01
-FN_ERR          = FN_STATUS + $02
-FN_REPLYCMD     = FN_STATUS + $03
-FN_RXLEN        = FN_STATUS + $04
-FN_BOOTSTATE    = FN_STATUS + $06
-FN_BOOTPCT      = FN_STATUS + $07
-FN_BOOTERR      = FN_STATUS + $08
-FN_MAGIC        = FN_STATUS + $09   ; 'F','N'
-FN_PROTOVER     = FN_STATUS + $0B
-FN_LOADSTATE    = FN_STATUS + $0D
-FN_LOADDST      = FN_STATUS + $0E
-FN_LOADN        = FN_STATUS + $0F
-FN_LOADSEQ      = FN_STATUS + $10
-FN_LOADPCT      = FN_STATUS + $11
-FN_MODE         = FN_STATUS + $12
-FN_MAPPER       = FN_STATUS + $14
-FN_LINK         = FN_STATUS + $15
-FN_BOOTGOT      = FN_STATUS + $16
-FN_BOOTTOT      = FN_STATUS + $19
-FN_INPTCTRL     = FN_STATUS + $1C
-FN_INPTLOCK     = FN_STATUS + $1D
-FN_TV           = FN_STATUS + $1E
-FN_STAGED       = FN_STATUS + $1F
-FN_STAGEDKIND   = FN_STATUS + $20
-FN_STAGEDCRC    = FN_STATUS + $21
-FN_HANDOVER     = FN_STATUS + $25
-FN_HSC          = FN_STATUS + $26
-FN_DIAGRMW      = FN_STATUS + $27
+FN_ACKSEQ       = FN_ARENA_BASE + FN_R_ACKSEQ
+FN_STAT         = FN_ARENA_BASE + FN_R_STATUS
+FN_ERR          = FN_ARENA_BASE + FN_R_ERR
+FN_REPLYCMD     = FN_ARENA_BASE + FN_R_REPLY_CMD
+FN_RXLEN        = FN_ARENA_BASE + FN_R_RXLEN_LO
+FN_BOOTSTATE    = FN_ARENA_BASE + FN_R_BOOT_STATE
+FN_BOOTPCT      = FN_ARENA_BASE + FN_R_BOOT_PCT
+FN_BOOTERR      = FN_ARENA_BASE + FN_R_BOOT_ERR
+FN_MAGIC        = FN_ARENA_BASE + FN_R_MAGIC0 ; 'F','N'
+FN_PROTOVER     = FN_ARENA_BASE + FN_R_PROTO_VER
+FN_LOADSTATE    = FN_ARENA_BASE + FN_R_LOAD_STATE
+FN_LOADDST      = FN_ARENA_BASE + FN_R_LOAD_DST
+FN_LOADN        = FN_ARENA_BASE + FN_R_LOAD_N
+FN_LOADSEQ      = FN_ARENA_BASE + FN_R_LOAD_SEQ
+FN_LOADPCT      = FN_ARENA_BASE + FN_R_LOAD_PCT
+FN_MODE         = FN_ARENA_BASE + FN_R_MODE
+FN_MAPPER       = FN_ARENA_BASE + FN_R_MAPPER
+FN_LINK         = FN_ARENA_BASE + FN_R_LINK
+FN_BOOTGOT      = FN_ARENA_BASE + FN_R_BOOT_GOT0
+FN_BOOTTOT      = FN_ARENA_BASE + FN_R_BOOT_TOT0
+FN_INPTCTRL     = FN_ARENA_BASE + FN_R_INPTCTRL
+FN_INPTLOCK     = FN_ARENA_BASE + FN_R_INPT_LOCK
+FN_TV           = FN_ARENA_BASE + FN_R_TV
+FN_STAGED       = FN_ARENA_BASE + FN_R_STAGED
+FN_STAGEDKIND   = FN_ARENA_BASE + FN_R_STAGED_KIND
+FN_STAGEDCRC    = FN_ARENA_BASE + FN_R_STAGED_CRC
+FN_HANDOVER     = FN_ARENA_BASE + FN_R_HANDOVER
+FN_HSC          = FN_ARENA_BASE + FN_R_HSC
+FN_DIAGRMW      = FN_ARENA_BASE + FN_R_DIAG_RMW
 
 ; registers (write to FN_REGSEL + n)
-FN_REG_DEVICE   = $00
-FN_REG_CMD      = $01
-FN_REG_NPARAM   = $02
-FN_REG_DATA_RST = $05
-FN_REG_RXSLICE  = $06
-FN_REG_SEQ      = $10
-FN_REG_BOOTLOCK = $11
-FN_REG_SLICE_ACK = $14
-FN_REG_TV       = $15
-FN_REG_HSC      = $16
-FN_HOT_GO_BIOS  = $FB
-FN_HOT_CONFIG   = $FC
-FN_HOT_GO       = $FD
-FN_HOT_SWAP     = $FE
 
-FN_BOOTLOCK_MAGIC = $B5
 
-FN_BOOT_READY   = 2
-FN_BOOT_FAILED  = $80
-FN_LOAD_IDLE    = 0
-FN_LOAD_SLICE   = 1
-FN_LOAD_DONE    = 2
-FN_HO_BIOS      = 1
-FN_HO_DIRECT    = 2
 
 ; the claim, at $FF70 in every FujiNet app
-FN_CLAIM        = $FF70
+FN_CLAIM        = FN_CLAIM_ADDR
 
 ; 7800 hardware
 INPTCTRL        = $01           ; write-only; any TIA write reaches it until locked
@@ -116,7 +95,7 @@ SWCHB           = $282
 CTLSWB          = $283
 
 ; client error codes (fujilib.s)
-FNEOK     = 0                   ; FN_ERR_OK
+FNEOK     = FN_ERR_OK
 FNEWAIT   = $FF                 ; the cart never answered at all
 FNENAK    = $EE                 ; the server said NAK
 FNENOC    = $FD                 ; no cartridge answered ('F','N' missing)

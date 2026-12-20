@@ -7,3 +7,4 @@ __pycache__/
 atari-2600/testrom/screen.inc
 channelf/testrom/font.inc
 nes/testrom/font.inc
+*/testrom/fuji_mailbox.inc

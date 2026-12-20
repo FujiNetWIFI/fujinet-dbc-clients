@@ -28,7 +28,6 @@ XPOS     equ 24
 NPAGES   equ 4                  ; build.sh builds every app* with four pages
 V_SEQ    equ 024h               ; the sequence number MOUNT_IMAGE was sent with
 V_LAST   equ 026h               ; the state and percent last drawn (2 bytes)
-FN_BOOT_READY equ 2
 
     jmp start                   ; $400 reset
     jmp irqret                  ; $402 external IRQ

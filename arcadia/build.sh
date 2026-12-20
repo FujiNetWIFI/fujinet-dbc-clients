@@ -17,7 +17,7 @@ cd "$(dirname "$0")"
 . ../common/env.sh
 use_fw
 FWCART=$FW/pico/arcadia
-python3 "$FW/pico/common/tools/checkequates.py" arcadia testrom/fujilib.inc
+python3 ../common/mkequates.py equ arcadia testrom/fuji_mailbox.inc
 
 CLAIM_OFF=$((0x1CFC))
 

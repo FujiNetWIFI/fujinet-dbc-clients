@@ -18,7 +18,6 @@ cd "$(dirname "$0")"
 . ../common/env.sh
 use_fw
 FWCART=$FW/pico/coleco
-python3 "$FW/pico/common/tools/checkequates.py" coleco testrom/fujilib.h
 use_z88dk
 
 OS7LIB=${OS7LIB:-$HOME/Workspace/os7lib}
@@ -36,7 +35,7 @@ mkdir -p build
 # A shipped game's link line, plus: --romsize/--rombase for exactly 32768 bytes at $8000;
 # the fences, which only warn when something reaches the mailbox pages (tools/checkrom.py
 # enforces it); and CLIB_DEFAULT_SCREEN_MODE=-1, so os7lib's mode_1 owns the VDP.
-CFLAGS="+coleco -O2 -I$OS7LIB/src"
+CFLAGS="+coleco -O2 -I$OS7LIB/src -I$FWCART/firmware/include -I$FW/pico/common/include"
 LDFLAGS="+coleco -m -s \
   -pragma-define:CRT_ORG_BSS=0x702C \
   -pragma-define:CRT_COLECO_SPRITE_NAME_SIZE=128 \

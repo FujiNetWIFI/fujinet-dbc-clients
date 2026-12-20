@@ -1,72 +1,74 @@
-; fujinet.inc -- equates for the FujiNet cartridge mailbox, mirrored by hand from
-; firmware/include/fuji_mailbox.h (tools/checkdefs.py compares them).
+; fujinet.inc -- equates for the FujiNet cartridge mailbox, from fuji_mailbox.inc,
+; which build.sh generates from the firmware's fuji_mailbox.h.
 ;
 ; Include it before the ORG and fujilib.inc inside it: code included early
 ; assembles at $0000, and every JSR to it becomes `20 00 00`.
 
+        INCLUDE "fuji_mailbox.inc"
+
 ; ---------------- cart -> console, painted ----------------
-FNTEXT  EQU     $1800           ; six 128-byte text planes
-FNRPLY  EQU     $1B00           ; the reply window, 512 bytes
-FNACKS  EQU     $1F00           ; echoes SEQ when the reply is ready
-FNSTAT  EQU     $1F01           ; bit0 link up, bit1 busy
-FNERR   EQU     $1F02           ; FNE* below
-FNRCMD  EQU     $1F03           ; $06 ACK / $15 NAK
-FNRXLO  EQU     $1F04           ; reply length, little-endian
-FNRXHI  EQU     $1F05
-FNBST   EQU     $1F06           ; boot state
-FNBPC   EQU     $1F07           ; boot percent
-FNBER   EQU     $1F08           ; boot error
-FNMAG0  EQU     $1F09           ; 'F'
-FNMAG1  EQU     $1F0A           ; 'N'
-FNPVER  EQU     $1F0B
-FNSECH  EQU     $1F0C           ; slice echo, published last after a repaint
-FNBTXG  EQU     $1F0D           ; last text row rendered, plus a toggle
-FNBBNK  EQU     $1F0E           ; the live bank
-FNBFLG  EQU     $1F0F           ; bit0 armed, bit1 claim honored
-FNPLNL  EQU     $1F17           ; path buffer length, little-endian
-FNPLNH  EQU     $1F18
+FNTEXT  EQU     FN_T_BASE       ; six 128-byte text planes
+FNRPLY  EQU     FN_R_DATA       ; the reply window, 512 bytes
+FNACKS  EQU     FN_R_ACKSEQ     ; echoes SEQ when the reply is ready
+FNSTAT  EQU     FN_R_STATUS     ; bit0 link up, bit1 busy
+FNERR   EQU     FN_R_ERR        ; FNE* below
+FNRCMD  EQU     FN_R_REPLY_CMD  ; $06 ACK / $15 NAK
+FNRXLO  EQU     FN_R_RXLEN_LO   ; reply length, little-endian
+FNRXHI  EQU     FN_R_RXLEN_HI
+FNBST   EQU     FN_R_BOOT_STATE ; boot state
+FNBPC   EQU     FN_R_BOOT_PCT   ; boot percent
+FNBER   EQU     FN_R_BOOT_ERR   ; boot error
+FNMAG0  EQU     FN_R_MAGIC0     ; 'F'
+FNMAG1  EQU     FN_R_MAGIC1     ; 'N'
+FNPVER  EQU     FN_R_PROTO_VER
+FNSECH  EQU     FN_R_SLICE_ECHO ; slice echo, published last after a repaint
+FNBTXG  EQU     FN_B_TEXTGEN    ; last text row rendered, plus a toggle
+FNBBNK  EQU     FN_B_BANK       ; the live bank
+FNBFLG  EQU     FN_B_FLAGS      ; bit0 armed, bit1 claim honored
+FNPLNL  EQU     FN_B_PATHLEN    ; path buffer length, little-endian
+FNPLNH  EQU     FN_B_PATHLEN + 1
 
 ; ---------------- console -> cart, write-only ----------------
 ; NEVER READ THESE PAGES. The cart does not drive them -- not driving them is
 ; exactly what lets it sample the data bus -- so a read returns the floating
 ; bus, and worse, is decoded as an access.
-FNRSEL  EQU     $1D00           ; + n (n < $80): arm register n
-FNCMT   EQU     $1DFF           ; commit the armed register with this data
-FNTX    EQU     $1E00           ; a write anywhere in the page appends
+FNRSEL  EQU     FN_H_REGSEL                 ; + n (n < $80): arm register n
+FNCMT   EQU     FN_H_REGSEL + FN_HOT_COMMIT ; commit the armed register with this data
+FNTX    EQU     FN_TX_BASE                  ; a write anywhere in the page appends
 
 ; Registers, unchanged from the sibling ports so fujimail.c compiles verbatim.
-FR_DEV  EQU     $00
-FR_CMD  EQU     $01
-FR_NPAR EQU     $02
-FR_DRST EQU     $05             ; any value: rewind the TX write pointer
-FR_RXSL EQU     $06
-FR_SEQ  EQU     $10             ; nonzero and != ACKSEQ: launch
-FR_BLCK EQU     $11             ; FNBLKM: arm the ROM swap
+FR_DEV  EQU     FN_REG_DEVICE
+FR_CMD  EQU     FN_REG_CMD
+FR_NPAR EQU     FN_REG_NPARAM
+FR_DRST EQU     FN_REG_DATA_RST ; any value: rewind the TX write pointer
+FR_RXSL EQU     FN_REG_RXSLICE
+FR_SEQ  EQU     FN_REG_SEQ      ; nonzero and != ACKSEQ: launch
+FR_BLCK EQU     FN_REG_BOOTLOCK ; FNBLKM: arm the ROM swap
 
 ; One-shot operations, in the bit7-set half of the control page.
-FH_BANK EQU     $80
-FH_TROW EQU     $F0
-FH_TCHR EQU     $F1
-FH_TEND EQU     $F2
-FH_PATHC EQU    $F3             ; append A to the cartridge path buffer
-FH_PATHO EQU    $F4             ; act on it: FP_* below
-FP_RST  EQU     0
-FP_POP  EQU     1
-FP_TX   EQU     2
-FP_TXRAW EQU    3
-FH_ARM1 EQU     $FC
-FH_ARM2 EQU     $FD
-FH_SWAP EQU     $FE
+FH_BANK EQU     FN_HOT_BANK
+FH_TROW EQU     FN_HOT_TROW
+FH_TCHR EQU     FN_HOT_TCHR
+FH_TEND EQU     FN_HOT_TEND
+FH_PATHC EQU    FN_HOT_PATH_CH  ; append A to the cartridge path buffer
+FH_PATHO EQU    FN_HOT_PATH_OP  ; act on it: FP_* below
+FP_RST  EQU     FN_PATH_RST
+FP_POP  EQU     FN_PATH_POP
+FP_TX   EQU     FN_PATH_TX
+FP_TXRAW EQU    FN_PATH_TXRAW
+FH_ARM1 EQU     FN_HOT_ARM1
+FH_ARM2 EQU     FN_HOT_ARM2
+FH_SWAP EQU     FN_HOT_SWAP
 
-FNAM1   EQU     $B5             ; the arming pair
-FNAM2   EQU     $4A
-FNBLKM  EQU     $B5             ; bootlock
+FNAM1   EQU     FN_ARM_MAGIC1     ; the arming pair
+FNAM2   EQU     FN_ARM_MAGIC2
+FNBLKM  EQU     FN_BOOTLOCK_MAGIC ; bootlock
 
-FNTCOL  EQU     12              ; text columns
+FNTCOL  EQU     FN_T_COLS       ; text columns
 
 ; $1F20-$1FFB is the client's fixed tail: the cold stub, the bank trampolines,
 ; and anything else that must be at the same address from every bank.
-FNTAIL  EQU     $1F20
+FNTAIL  EQU     FN_FIXED_TAIL
 
 ; Devices and commands, from include/fujiCommandID.h and fujiDeviceID.h.
 FNDEVF  EQU     $70             ; the FUJI device
@@ -84,12 +86,12 @@ FNCSDPS EQU     $E4             ; SET_DIRECTORY_POSITION
 FMREAD  EQU     1               ; disk access mode: read
 
 ; FN_R_BOOT_STATE values.
-FNBIDL  EQU     0
-FNBXFR  EQU     1
-FNBRDY  EQU     2
-FNBFAIL EQU     $80
+FNBIDL  EQU     FN_BOOT_IDLE
+FNBXFR  EQU     FN_BOOT_XFER
+FNBRDY  EQU     FN_BOOT_READY
+FNBFAIL EQU     FN_BOOT_FAILED
 
-FNEOK   EQU     0
+FNEOK   EQU     FN_ERR_OK
 FNEWAIT EQU     $FF             ; the cart never answered at all
 FNENAK  EQU     $EE             ; the server said NAK
 FNENOC  EQU     $FD             ; no cartridge answered at all -- deliberately
