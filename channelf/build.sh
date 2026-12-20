@@ -8,6 +8,7 @@ cd "$(dirname "$0")"
 . ../common/env.sh
 use_fw
 FWCART=$FW/pico/channelf
+python3 "$FW/pico/common/tools/checkequates.py" channelf testrom/fujilib.inc
 ASL="${ASL:-$HOME/asl/asl}"
 [ -x "$ASL" ] || ASL=$(command -v asl) || { echo "build.sh: no asl (Macroassembler AS)" >&2; exit 1; }
 P2BIN="${P2BIN:-$(dirname "$ASL")/p2bin}"

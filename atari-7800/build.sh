@@ -13,6 +13,7 @@ cd "$(dirname "$0")"
 . ../common/env.sh
 use_fw
 FWCART=$FW/pico/atari-7800
+python3 "$FW/pico/common/tools/checkequates.py" atari-7800 testrom/fujinet.inc
 ROOT=$PWD
 
 command -v ca65 >/dev/null || { echo "build.sh: no ca65 (cc65)" >&2; exit 1; }

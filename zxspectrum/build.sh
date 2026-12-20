@@ -8,6 +8,7 @@ HERE=$(cd "$(dirname "$0")" && pwd)
 . "$HERE/../common/env.sh"
 use_fw
 FWCART=$FW/pico/zxspectrum
+python3 "$FW/pico/common/tools/checkequates.py" zxspectrum "$HERE/rom/zxmail.inc"
 use_z88dk
 ASM=z88dk-z80asm
 GEN=$HERE/build/gen

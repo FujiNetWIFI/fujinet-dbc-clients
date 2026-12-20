@@ -10,7 +10,8 @@ blocks, boot ROMs, and the bring-up clients such as `hello`, `fujitest` and `fuj
 - Each directory is the console side of a fujinet-firmware `pico/<cart>/`, moved here with
   its history (FujiNetWIFI/fujinet-firmware#2686).
 - The firmware owns each DBC's `fuji_mailbox.h` and the tools that check console code
-  against it (`checkrom.py`, `checkdefs.py` and others), which other repos' builds run too.
+  against it (`checkrom.py`, `checkdefs.py`, `checkequates.py` and others), which other
+  repos' builds run too.
   The builds here run them from a fujinet-firmware checkout, so a `firmware/include/` or
   `tools/` path in a comment here may be in the firmware's `pico/<cart>/`.
 - CI builds every cart against firmware `master`, nightly as well, so a header change there
