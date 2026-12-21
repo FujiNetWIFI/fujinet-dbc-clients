@@ -17,7 +17,9 @@ SET_MIN   EQU   16B0h
 SET_WORK  EQU   16BFh
 SET_STK   EQU   16C5h
 MAKE_ROOM EQU   1655h
+RECLAIM_1 EQU   19E5h
 RECLAIM_2 EQU   19E8h
+TEST_ROOM EQU   1F05h
 LINE_ADDR EQU   196Eh
 E_LINE_NO EQU   19FBh
 OUT_NUM_1 EQU   1A1Bh
@@ -41,6 +43,9 @@ STRMS0  EQU     5C16h                   ; stream 0's channel
 STRMS3  EQU     5C1Ch                   ; stream 3's
 CHANS   EQU     5C4Fh
 PROG    EQU     5C53h
+VARS    EQU     5C4Bh
+E_LINE  EQU     5C59h
+NEWPPC  EQU     5C42h
 ERR_SP  EQU     5C3Dh
 X_PTR   EQU     5C5Fh
 PPC     EQU     5C45h
@@ -56,6 +61,10 @@ ERR_STREAM EQU  17h                     ; O Invalid stream
 ERR_ROOM EQU    03h                     ; 4 Out of memory (no RST 8 of its own)
 ERR_BREAK EQU   0Ch                     ; D BREAK - CONT repeats
 TK_CODE EQU     0AFh
+TK_LINE EQU     0CAh
+TK_SCREEN EQU   0AAh
+ERR_TAPE EQU    1Ah                     ; R Tape loading error
+REPORT_0 EQU    1BB1h                   ; the FFh after an RST 8: 0 OK
 ERR_FN  EQU     1Ch                     ; ours: not 8, 14h or FFh at 1349h
 
 NDEV_EOF EQU    136                     ; an N: unit's STATUS error at the end of a file
@@ -280,6 +289,10 @@ CMDTAB: DEFB    "%info",0,ROMPG2
         DEFW    CMD_MV
         DEFB    "%cp",0,ROMPG2
         DEFW    CMD_CP
+        DEFB    "%load",0,ROMPG2
+        DEFW    CMD_LOAD
+        DEFB    "%save",0,ROMPG2
+        DEFW    CMD_SAVE
         DEFB    "%",0CFh,0,ROMPG2       ; CAT, as 128 BASIC tokenizes it
         DEFW    CMD_CAT
         DEFB    "%",0E0h,0,ROMPG2       ; LPRINT
@@ -290,6 +303,10 @@ CMDTAB: DEFB    "%info",0,ROMPG2
         DEFW    CMD_CLOSE
         DEFB    "%",0E3h,0,ROMPG2       ; READ
         DEFW    CMD_READ
+        DEFB    "%",0EFh,0,ROMPG2       ; LOAD
+        DEFW    CMD_LOAD
+        DEFB    "%",0F8h,0,ROMPG2       ; SAVE
+        DEFW    CMD_SAVE
         DEFB    0
 
 ;---------------------------------------------------------------------
@@ -342,6 +359,7 @@ ERRC:   LD      A,ERR_C
 
 ; REPORT: the ROM's report A, its ? at CH_ADD, through the ROM's own
 ; RST 8 that reports it; codes 3 and 0Fh have none, so as ERROR-2 does.
+; REPSITE: the report of the RST 8 whose code byte is at DE.
 REPORT: LD      C,A
         ADD     A,A
         LD      E,A
@@ -351,6 +369,7 @@ REPORT: LD      C,A
         LD      E,(HL)
         INC     HL
         LD      D,(HL)
+REPSITE:
         XOR     A
         LD      (V_INTERP),A
         LD      A,D
@@ -614,10 +633,10 @@ NCLOSE: LD      E,'C'
         JP      FNGO
 
 ; ADDR: a file statement's address argument, fetched at run time, into
-; V_ADDR; 4000h or above, so it misses the window.
+; V_ADDR; 4000h or above, so it misses the window. ADDRBC: BC as it.
 ADDR:   RST     10h
         DEFW    FIND_INT2
-        LD      (V_ADDR),BC
+ADDRBC: LD      (V_ADDR),BC
         LD      A,B
         CP      40h
         RET     NC

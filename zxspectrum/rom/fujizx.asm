@@ -50,6 +50,11 @@ V_GOT   EQU     30B6h                   ; 2: bytes put in the workspace
 V_WSTART EQU    30B8h                   ; 2: where they start
 V_DEST  EQU     30BAh                   ; 6: KEEPVAR's DEST, STRLEN, FLAGX, FLAGS
 V_PRCR  EQU     30C0h                   ; PRTEXT: the last was a line end
+V_TAPHDR EQU    30C1h                   ; 24: a TAP header block, then a data block's
+                                        ; length and flag
+V_SUM   EQU     30D9h                   ; TAP blocks: the XOR of their bytes so far
+V_TAPLEN EQU    30DAh                   ; 2: NGET's bytes still to come
+V_TAPAUTO EQU   30DCh                   ; 2: %save's LINE, 8000h for none
 V_SNAPDIR EQU   3880h                   ; 64: where the NMI menu saves snapshots
 V_SNAHDR EQU    38C0h                   ; 27: a .sna header being made
 NMISTACK EQU    3F00h                   ; card RAM: the NMI menu's stack
