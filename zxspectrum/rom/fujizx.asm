@@ -49,6 +49,7 @@ V_WANT  EQU     30B4h                   ; 2: WSREAD: bytes still wanted
 V_GOT   EQU     30B6h                   ; 2: bytes put in the workspace
 V_WSTART EQU    30B8h                   ; 2: where they start
 V_DEST  EQU     30BAh                   ; 6: KEEPVAR's DEST, STRLEN, FLAGX, FLAGS
+V_PRCR  EQU     30C0h                   ; PRTEXT: the last was a line end
 V_SNAPDIR EQU   3880h                   ; 64: where the NMI menu saves snapshots
 V_SNAHDR EQU    38C0h                   ; 27: a .sna header being made
 NMISTACK EQU    3F00h                   ; card RAM: the NMI menu's stack

@@ -25,6 +25,7 @@ STMT_RET  EQU   1B76h
 STMT_NEXT EQU   1BF4h
 EXPT_1NUM EQU   1C82h
 EXPT_EXP  EQU   1C8Ch
+SCANNING  EQU   24FBh
 FIND_INT1 EQU   1E94h
 FIND_INT2 EQU   1E99h
 STK_FETCH EQU   2BF1h
@@ -263,6 +264,22 @@ CMDTAB: DEFB    "%info",0,ROMPG2
         DEFW    CMD_LOGIN
         DEFB    "%http",0,ROMPG2
         DEFW    CMD_HTTP
+        DEFB    "%cd",0,ROMPG2
+        DEFW    CMD_CD
+        DEFB    "%pwd",0,ROMPG2
+        DEFW    CMD_PWD
+        DEFB    "%type",0,ROMPG2
+        DEFW    CMD_TYPE
+        DEFB    "%mkdir",0,ROMPG2
+        DEFW    CMD_MKDIR
+        DEFB    "%rmdir",0,ROMPG2
+        DEFW    CMD_RMDIR
+        DEFB    "%rm",0,ROMPG2
+        DEFW    CMD_RM
+        DEFB    "%mv",0,ROMPG2
+        DEFW    CMD_MV
+        DEFB    "%cp",0,ROMPG2
+        DEFW    CMD_CP
         DEFB    "%",0CFh,0,ROMPG2       ; CAT, as 128 BASIC tokenizes it
         DEFW    CMD_CAT
         DEFB    "%",0E0h,0,ROMPG2       ; LPRINT
@@ -574,15 +591,17 @@ STREAM: RST     10h
 SM1:    LD      A,ERR_STREAM
         JP      REPORT
 
-; NOPEN: unit A opened on V_WORK's URL in mode C, no translation.
-NOPEN:  PUSH    BC
+; NOPEN: unit A opened on V_WORK's URL in mode C, no translation;
+; NOPENX: translation B.
+NOPEN:  LD      B,0
+NOPENX: PUSH    BC
         LD      E,'O'
         LD      L,2
         CALL    MBBEGIN
         POP     BC
         LD      A,C
         CALL    MBPARB
-        XOR     A
+        LD      A,B
         CALL    MBPARB
         LD      HL,V_WORK
         CALL    FNSTR
@@ -827,3 +846,102 @@ WP1:    ADD     HL,BC
         POP     HL
         LDIR
         RET
+
+;---------------------------------------------------------------------
+; The file statements' units, N7 and N8.
+;   NWAIT   HL = the bytes unit V_NUNIT has waiting, once there are
+;           some, as LOAD waits; Z at the end of the file or when the
+;           connection is gone; BREAK while it waits goes on to NBREAK
+;   NBREAK  BREAK: N7 and N8 closed, whatever they say, then D BREAK
+;   NPRINT  what N8 reads printed with PRTEXT to its end, then closed
+;   PRTEXT  A printed as text: CR, LF (but not after CR) and 9Bh, which
+;           the FujiNet ends a directory's lines with, start a new line;
+;           other codes under 20h or from 80h up print as ?
+;---------------------------------------------------------------------
+NWAIT:  LD      E,'S'
+        LD      L,0
+        CALL    NBEGIN
+        CALL    FNGO
+        LD      HL,(MB_REPLY)
+        LD      A,H
+        OR      L
+        RET     NZ
+        LD      A,(MB_REPLY+3)
+        CP      NDEV_EOF
+        RET     Z
+        LD      A,(MB_REPLY+2)          ; connected, nothing yet
+        OR      A
+        RET     Z
+        CALL    KBREAK
+        JR      NZ,NWAIT
+
+NBREAK: LD      A,MB_DEV_FUJI+7
+        CALL    NQUIET
+        LD      A,NFILE
+        CALL    NQUIET
+        LD      A,ERR_BREAK
+        JP      REPORT
+
+NQUIET: LD      E,'C'
+        LD      L,0
+        CALL    MBBEGIN
+        JP      MBCALL
+
+NPRINT: XOR     A
+        LD      (V_PRCR),A
+        LD      A,8
+        LD      (V_NUNIT),A
+NR1:    CALL    KBREAK
+        JR      Z,NBREAK
+        CALL    NWAIT
+        JR      Z,NR4
+        LD      DE,512+1                ; at most 512 at a time
+        OR      A
+        SBC     HL,DE
+        ADD     HL,DE
+        JR      C,NR2
+        LD      HL,512
+NR2:    PUSH    HL
+        LD      E,'R'
+        LD      L,1
+        CALL    NBEGIN
+        POP     HL
+        CALL    MBPARW
+        CALL    FNGO
+        LD      BC,(MB_RXLEN)
+        LD      HL,MB_REPLY
+NR3:    LD      A,B
+        OR      C
+        JR      Z,NR1
+        LD      A,(HL)
+        PUSH    HL
+        PUSH    BC
+        CALL    PRTEXT
+        POP     BC
+        POP     HL
+        INC     HL
+        DEC     BC
+        JR      NR3
+NR4:    LD      A,NFILE
+        JP      NCLOSE
+
+PRTEXT: LD      HL,V_PRCR
+        CP      0Ah
+        JR      NZ,PT1
+        LD      A,(HL)
+        LD      (HL),0
+        OR      A
+        RET     NZ
+        JP      OUTCR
+PT1:    LD      (HL),1
+        CP      0Dh
+        JP      Z,OUTCR
+        CP      9Bh
+        JP      Z,OUTCR
+        LD      (HL),0
+        CP      ' '
+        JR      C,PT2
+        CP      80h
+        JP      C,OUTCH
+PT2:    LD      A,'?'
+        JP      OUTCH
