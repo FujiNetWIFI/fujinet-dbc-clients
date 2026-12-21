@@ -360,13 +360,16 @@ UM2:    LD      (HL),0FFh               ; no host
         JP      DONE
 
 ; %cat [h[,"path"]]: the directory at path (else /) on host slot h
-; (else 1).
+; (else 1). %cat "url": the directory at url, through N8.
 CMD_CAT:
         LD      HL,V_NARGS
         LD      (HL),0
         CALL    ISEND
         JR      Z,CA1
-        CALL    NUM1
+        RST     10h                     ; a host slot or a URL
+        DEFW    SCANNING
+        BIT     6,(IY+1)                ; FLAGS: a number
+        JP      Z,CATURL
         LD      HL,V_NARGS
         INC     (HL)
         CP      ','
@@ -424,6 +427,14 @@ CA4:    LD      A,MB_DEV_FUJI
         LD      L,0
         CALL    MBBEGIN
         CALL    FNGO
+        JP      DONE
+CATURL: CALL    STEND
+        CALL    GETSTR
+        CALL    SCREEN
+        LD      A,NFILE
+        LD      BC,8306h                ; a directory, names only (DIR_FORMAT RAW)
+        CALL    NOPENX
+        CALL    NPRINT
         JP      DONE
 
 ; %boot [d]: boot device slot d (else 1) now.
@@ -746,28 +757,11 @@ CMD_ALOAD:
         LD      A,NFILE
         LD      C,4                     ; read
         CALL    NOPEN
-AL1:    LD      A,NFILE                 ; what is there to read?
-        LD      E,'S'
-        LD      L,0
-        CALL    MBBEGIN
-        CALL    FNGO
-        LD      HL,(MB_REPLY)
-        LD      A,H
-        OR      L
-        JR      NZ,AL2
-        LD      A,(MB_REPLY+3)          ; the end
-        CP      NDEV_EOF
+        LD      A,8
+        LD      (V_NUNIT),A
+AL1:    CALL    NWAIT
         JR      Z,AL4
-        LD      A,(MB_REPLY+2)
-        OR      A
-        JR      Z,AL4
-        CALL    KBREAK                  ; connected, nothing yet: wait, as LOAD does
-        JR      NZ,AL1
-        LD      A,NFILE
-        CALL    NCLOSE
-        LD      A,ERR_BREAK
-        JP      REPORT
-AL2:    LD      DE,512+1                ; at most 512 at a time
+        LD      DE,512+1                ; at most 512 at a time
         OR      A
         SBC     HL,DE
         ADD     HL,DE
@@ -1224,6 +1218,180 @@ CMD_HTTP:
         LD      A,(V_ARG0)
         CALL    MBPARB
         CALL    FNGO
+        JP      DONE
+
+; %cd "url": the directory every N: unit starts a relative URL in.
+CMD_CD: CALL    STR1
+        CALL    STEND
+        CALL    GETSTR
+        LD      A,1
+CHD1:   LD      (V_NUNIT),A
+        LD      E,','                   ; CHDIR
+        LD      L,0
+        CALL    NBEGIN
+        LD      HL,V_WORK
+        CALL    FNSTR
+        CALL    FNGO
+        LD      A,(V_NUNIT)
+        INC     A
+        CP      9
+        JR      NZ,CHD1
+        JP      DONE
+
+; %pwd: that directory.
+CMD_PWD:
+        CALL    STEND
+        CALL    SCREEN
+        LD      A,8
+        LD      (V_NUNIT),A
+        LD      E,'0'                   ; GETCWD
+        LD      L,0
+        CALL    NBEGIN
+        CALL    FNGO
+        LD      A,(MB_RXLEN)
+        OR      A
+        JR      Z,PWD1
+        LD      B,A
+        LD      HL,MB_REPLY
+        CALL    OUTNSTR
+PWD1:   CALL    OUTCR
+        JP      DONE
+
+; %type "url": the file at url printed as text; BREAK stops it.
+CMD_TYPE:
+        CALL    STR1
+        CALL    STEND
+        CALL    GETSTR
+        CALL    SCREEN
+        LD      A,NFILE
+        LD      C,4                     ; read
+        CALL    NOPEN
+        CALL    NPRINT
+        JP      DONE
+
+; %mkdir "url", %rmdir "url", %rm "url": a directory made, a directory
+; removed, a file removed.
+CMD_MKDIR:
+        LD      A,'*'
+        JR      FSOP
+CMD_RMDIR:
+        LD      A,'+'
+        JR      FSOP
+CMD_RM: LD      A,'!'
+FSOP:   LD      (V_ARG0),A
+        CALL    STR1
+        CALL    STEND
+        CALL    GETSTR
+FSGO:   LD      A,(V_ARG0)
+        LD      E,A
+        LD      A,NFILE
+        LD      L,2
+        CALL    MBBEGIN
+        XOR     A
+        CALL    MBPARB
+        XOR     A
+        CALL    MBPARB
+        LD      HL,V_WORK
+        CALL    FNSTR
+        CALL    FNGO
+        JP      DONE
+
+; %mv "url","name": the file at url renamed name, in its directory.
+CMD_MV: CALL    STR1
+        CALL    COMMA
+        CALL    STR1
+        CALL    STEND
+        CALL    GETSTR                  ; the name
+        LD      DE,V_TABLE
+        LD      BC,256
+        LDIR
+        CALL    GETSTR                  ; the URL, then ",name" after it
+        XOR     A
+        LD      BC,256
+        CPIR
+        DEC     HL
+        LD      (HL),','
+        INC     HL
+        EX      DE,HL
+        LD      A,0FFh                  ; room left in V_WORK, its NUL kept
+        SUB     E
+        JR      Z,MV1
+        LD      B,A
+        LD      HL,V_TABLE
+        CALL    COPYZ
+MV1:    XOR     A
+        LD      (DE),A
+        LD      A,20h                   ; RENAME
+        LD      (V_ARG0),A
+        JR      FSGO
+
+; %cp "from","to": the file at from copied to to, 256 bytes at a time;
+; BREAK stops it.
+CMD_CP: CALL    STR1
+        CALL    COMMA
+        CALL    STR1
+        CALL    STEND
+        CALL    GETSTR                  ; to
+        LD      DE,V_TABLE
+        LD      BC,256
+        LDIR
+        CALL    GETSTR                  ; from, on N7
+        LD      A,MB_DEV_FUJI+7
+        LD      C,4                     ; read
+        CALL    NOPEN
+        LD      HL,V_TABLE
+        LD      DE,V_WORK
+        LD      BC,256
+        LDIR
+        LD      A,NFILE
+        LD      C,8                     ; write
+        CALL    NOPEN
+        LD      A,7
+        LD      (V_NUNIT),A
+CPY1:   CALL    KBREAK
+        JP      Z,NBREAK
+        CALL    NWAIT
+        JR      Z,CPY3
+        LD      DE,256+1                ; at most 256 at a time
+        OR      A
+        SBC     HL,DE
+        ADD     HL,DE
+        JR      C,CPY2
+        LD      HL,256
+CPY2:   PUSH    HL
+        LD      E,'R'
+        LD      L,1
+        CALL    NBEGIN
+        POP     HL
+        CALL    MBPARW
+        CALL    FNGO
+        LD      HL,(MB_RXLEN)
+        LD      A,H
+        OR      L
+        JR      Z,CPY1
+        PUSH    HL
+        LD      A,NFILE
+        LD      E,'W'
+        LD      L,1
+        CALL    MBBEGIN
+        POP     HL
+        PUSH    HL
+        CALL    MBPARW
+        POP     BC
+        LD      HL,MB_REPLY             ; the reply stays while the request is made
+CPY4:   LD      A,(HL)
+        CALL    MBTX
+        INC     HL
+        DEC     BC
+        LD      A,B
+        OR      C
+        JR      NZ,CPY4
+        CALL    FNGO
+        JR      CPY1
+CPY3:   LD      A,MB_DEV_FUJI+7
+        CALL    NCLOSE
+        LD      A,NFILE
+        CALL    NCLOSE
         JP      DONE
 
         DEFS    1000h-$,0FFh
