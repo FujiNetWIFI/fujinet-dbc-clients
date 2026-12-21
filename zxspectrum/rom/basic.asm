@@ -1394,4 +1394,400 @@ CPY3:   LD      A,MB_DEV_FUJI+7
         CALL    NCLOSE
         JP      DONE
 
+; %save "url" [LINE n], %save "url" CODE a,n, %save "url" SCREEN$: the
+; program and its variables, n bytes from a, or the screen, in a TAP
+; file at url as SAVE puts them on tape, named after url's last name.
+CMD_SAVE:
+        CALL    STR1
+        CP      TK_LINE
+        JR      Z,SV1
+        CP      TK_CODE
+        JR      Z,SV2
+        CP      TK_SCREEN
+        JR      Z,SV3
+        CALL    STEND
+        LD      HL,8000h                ; no LINE
+        JR      SV4
+SV1:    RST     10h
+        DEFW    NEXT_CHAR
+        CALL    NUM1
+        CALL    STEND
+        RST     10h
+        DEFW    FIND_INT2
+        LD      H,B
+        LD      L,C
+SV4:    LD      (V_TAPAUTO),HL
+        CALL    GETSTR
+        LD      HL,(E_LINE)             ; the program and its variables
+        LD      DE,(PROG)
+        SCF
+        SBC     HL,DE
+        LD      (V_LEN),HL
+        LD      (V_ADDR),DE
+        LD      HL,(VARS)
+        OR      A
+        SBC     HL,DE
+        EX      DE,HL                   ; the program alone
+        LD      HL,(V_TAPAUTO)
+        XOR     A                       ; a program
+        JR      SVGO
+SV2:    RST     10h
+        DEFW    NEXT_CHAR
+        CALL    NUM1
+        CALL    COMMA
+        CALL    NUM1
+        CALL    STEND
+        RST     10h
+        DEFW    FIND_INT2
+        LD      (V_LEN),BC
+        CALL    ADDR
+        LD      HL,0                    ; below 10000h
+        LD      DE,(V_ADDR)
+        OR      A
+        SBC     HL,DE
+        LD      DE,(V_LEN)
+        OR      A
+        SBC     HL,DE
+        JR      NC,SV5
+        LD      A,ERR_INT
+        JP      REPORT
+SV3:    RST     10h
+        DEFW    NEXT_CHAR
+        CALL    STEND
+        LD      HL,6912                 ; CODE 16384,6912
+        LD      (V_LEN),HL
+        LD      HL,4000h
+        LD      (V_ADDR),HL
+SV5:    CALL    GETSTR
+        LD      HL,(V_ADDR)
+        LD      DE,8000h
+        LD      A,3                     ; bytes
+SVGO:   CALL    TAPHDR
+        LD      A,NFILE
+        LD      C,8                     ; write
+        CALL    NOPEN
+        LD      HL,V_TAPHDR
+        LD      BC,21
+        CALL    NPUT
+        LD      HL,(V_LEN)              ; the data block: its length, FFh
+        INC     HL
+        INC     HL
+        LD      (V_TAPHDR),HL
+        LD      A,0FFh
+        LD      (V_TAPHDR+2),A
+        LD      HL,V_TAPHDR
+        LD      BC,3
+        CALL    NPUT
+        LD      A,0FFh
+        LD      (V_SUM),A
+        LD      HL,(V_ADDR)
+        LD      BC,(V_LEN)
+        CALL    NPUT
+        LD      A,(V_SUM)               ; its checksum
+        LD      (V_TAPHDR),A
+        LD      HL,V_TAPHDR
+        LD      BC,1
+        CALL    NPUT
+        LD      A,NFILE
+        CALL    NCLOSE
+        JP      DONE
+
+; %load "url", %load "url" CODE [a]: the program, or the bytes (to a,
+; else where they were saved from), in the TAP file at url, as LOAD
+; takes them from tape; a program saved with LINE runs from it.
+CMD_LOAD:
+        CALL    STR1
+        LD      HL,V_NARGS
+        LD      (HL),0                  ; 0 a program, 1 bytes, 2 bytes to a
+        CP      TK_CODE
+        JR      NZ,LO1
+        INC     (HL)
+        RST     10h
+        DEFW    NEXT_CHAR
+        CALL    ISEND
+        JR      Z,LO1
+        CALL    NUM1
+        LD      HL,V_NARGS
+        INC     (HL)
+LO1:    CALL    STEND
+        LD      A,(V_NARGS)
+        CP      2
+        CALL    Z,ADDR
+        CALL    GETSTR
+        LD      A,NFILE
+        LD      C,4                     ; read
+        CALL    NOPEN
+        LD      A,8
+        LD      (V_NUNIT),A
+        XOR     A
+        LD      (V_SUM),A
+        LD      DE,V_TAPHDR             ; the header block
+        LD      BC,21
+        CALL    NGET
+        LD      HL,(V_TAPHDR)
+        LD      DE,19
+        OR      A
+        SBC     HL,DE
+        JR      NZ,NOTTAP
+        LD      A,(V_TAPHDR+2)          ; flag 0, a header
+        OR      A
+        JR      NZ,NOTTAP
+        LD      A,(V_SUM)               ; its checksum: bytes 2-20 XOR to 0, which
+        CP      13h                     ; leaves the length's 13h
+        JR      NZ,NOTTAP
+        LD      DE,V_TAPHDR+21          ; the data block's length and flag
+        LD      BC,3
+        CALL    NGET
+        LD      HL,(V_TAPHDR+14)
+        INC     HL
+        INC     HL
+        LD      DE,(V_TAPHDR+21)
+        OR      A
+        SBC     HL,DE
+        JR      NZ,NOTTAP
+        LD      A,(V_TAPHDR+23)
+        LD      (V_SUM),A
+        INC     A
+        JR      NZ,NOTTAP
+        LD      A,(V_NARGS)
+        OR      A
+        LD      A,(V_TAPHDR+3)          ; the header's type
+        JR      Z,LOPROG
+        CP      3
+        JR      NZ,NOTKIND
+        LD      A,(V_NARGS)
+        CP      2
+        JR      Z,LO2
+        LD      BC,(V_TAPHDR+16)        ; where they were saved from
+        CALL    ADDRBC
+LO2:    LD      HL,0                    ; room for them below 10000h
+        LD      DE,(V_ADDR)
+        OR      A
+        SBC     HL,DE
+        LD      DE,(V_TAPHDR+14)
+        OR      A
+        SBC     HL,DE
+        JR      C,LOROOM
+        LD      DE,(V_ADDR)
+        LD      BC,(V_TAPHDR+14)
+        CALL    NGET
+        JP      LOSUM
+
+NOTTAP: LD      A,NFILE
+        CALL    NQUIET
+        CALL    FNERR
+        DEFB    "Not a TAP file",0
+NOTKIND:
+        LD      A,NFILE
+        CALL    NQUIET
+        CALL    FNERR
+        DEFB    "Wrong file type",0
+LOROOM: LD      A,NFILE
+        CALL    NQUIET
+        LD      A,ERR_ROOM
+        JP      REPORT
+
+LOPROG: OR      A
+        JR      NZ,NOTKIND
+        LD      HL,(E_LINE)             ; room for it, as LOAD makes it
+        LD      DE,(PROG)
+        SCF
+        SBC     HL,DE
+        EX      DE,HL                   ; the old program and variables
+        LD      HL,(V_TAPHDR+14)
+        OR      A
+        SBC     HL,DE
+        JR      C,LO3
+        LD      DE,5
+        ADD     HL,DE
+        LD      B,H
+        LD      C,L
+        RST     10h
+        DEFW    TEST_ROOM
+LO3:    LD      HL,(E_LINE)
+        DEC     HL
+        LD      DE,(PROG)
+        RST     10h
+        DEFW    RECLAIM_1
+        LD      BC,(V_TAPHDR+14)
+        LD      A,B
+        OR      C
+        JR      Z,LO4                   ; MAKE_ROOM takes no 0
+        LD      HL,(PROG)
+        RST     10h
+        DEFW    MAKE_ROOM
+LO4:    LD      HL,(PROG)
+        LD      BC,(V_TAPHDR+18)
+        ADD     HL,BC
+        LD      (VARS),HL
+        LD      DE,(PROG)
+        LD      BC,(V_TAPHDR+14)
+        CALL    NGET
+LOSUM:  LD      DE,V_TAPHDR             ; the data block's checksum
+        LD      BC,1
+        CALL    NGET
+        LD      A,(V_SUM)
+        OR      A
+        JR      NZ,LOBAD
+        LD      A,NFILE
+        CALL    NCLOSE
+        LD      A,(V_NARGS)
+        OR      A
+        JP      NZ,DONE
+        LD      HL,(V_TAPHDR+16)        ; a program's LINE
+        LD      A,H
+        AND     0C0h
+        JR      NZ,LO5
+        LD      (NEWPPC),HL
+        LD      (IY+0Ah),0              ; NSPPC
+        JP      DONE
+LO5:    BIT     7,(IY+0Ch)              ; PPC: a command goes on
+        JP      NZ,DONE
+        LD      DE,REPORT_0             ; a program stops, its lines replaced
+        JP      REPSITE
+LOBAD:  LD      A,NFILE
+        CALL    NQUIET
+        LD      A,ERR_TAPE
+        JP      REPORT
+
+; TAPHDR: V_TAPHDR = a TAP header block for type A, V_LEN bytes and the
+; parameters HL and DE, named after V_WORK's last name, spaces after.
+TAPHDR: LD      (V_TAPHDR+16),HL
+        LD      (V_TAPHDR+18),DE
+        LD      (V_TAPHDR+3),A
+        LD      HL,(V_LEN)
+        LD      (V_TAPHDR+14),HL
+        LD      HL,19
+        LD      (V_TAPHDR),HL
+        XOR     A
+        LD      (V_TAPHDR+2),A
+        LD      HL,V_WORK
+        LD      D,H
+        LD      E,L                     ; DE = where the last name starts
+TH1:    LD      A,(HL)
+        INC     HL
+        OR      A
+        JR      Z,TH3
+        CP      '/'
+        JR      Z,TH2
+        CP      ':'
+        JR      NZ,TH1
+TH2:    LD      D,H
+        LD      E,L
+        JR      TH1
+TH3:    EX      DE,HL
+        LD      DE,V_TAPHDR+4
+        LD      B,10
+TH4:    LD      A,(HL)
+        OR      A
+        JR      Z,TH5
+        INC     HL
+        JR      TH6
+TH5:    LD      A,' '
+TH6:    LD      (DE),A
+        INC     DE
+        DJNZ    TH4
+        LD      HL,V_TAPHDR+2           ; its checksum
+        LD      B,18
+        XOR     A
+TH7:    XOR     (HL)
+        INC     HL
+        DJNZ    TH7
+        LD      (HL),A
+        RET
+
+; NPUT: BC bytes from HL to N8, 256 at a time, each XORed into V_SUM.
+NPUT:   LD      A,B
+        OR      C
+        RET     Z
+        PUSH    HL                      ; from
+        LD      HL,256
+        OR      A
+        SBC     HL,BC
+        LD      H,B
+        LD      L,C
+        JR      NC,NP1
+        LD      HL,256
+NP1:    PUSH    BC                      ; all still to go
+        PUSH    HL                      ; this time's
+        LD      A,NFILE
+        LD      E,'W'
+        LD      L,1
+        CALL    MBBEGIN
+        POP     HL
+        PUSH    HL
+        CALL    MBPARW
+        POP     BC
+        POP     DE
+        POP     HL
+        PUSH    DE
+        PUSH    BC
+NP2:    LD      A,(V_SUM)
+        XOR     (HL)
+        LD      (V_SUM),A
+        LD      A,(HL)
+        CALL    MBTX
+        INC     HL
+        DEC     BC
+        LD      A,B
+        OR      C
+        JR      NZ,NP2
+        PUSH    HL
+        CALL    FNGO
+        POP     HL
+        POP     BC                      ; this time's
+        EX      (SP),HL                 ; all still to go, from kept
+        OR      A
+        SBC     HL,BC
+        LD      B,H
+        LD      C,L
+        POP     HL
+        JR      NPUT
+
+; NGET: BC bytes from N8 to DE, each XORed into V_SUM; "Not a TAP file"
+; if the file ends first.
+NGET:   LD      A,B
+        OR      C
+        RET     Z
+        LD      (V_TAPLEN),BC
+        PUSH    DE
+        CALL    NWAIT                   ; HL = waiting
+        JP      Z,NOTTAP
+        LD      DE,512+1                ; at most 512 at a time
+        OR      A
+        SBC     HL,DE
+        ADD     HL,DE
+        JR      C,NG1
+        LD      HL,512
+NG1:    LD      DE,(V_TAPLEN)           ; and no more than wanted
+        OR      A
+        SBC     HL,DE
+        ADD     HL,DE
+        JR      C,NG2
+        EX      DE,HL
+NG2:    PUSH    HL
+        LD      E,'R'
+        LD      L,1
+        CALL    NBEGIN
+        POP     HL
+        CALL    MBPARW
+        CALL    FNGO
+        LD      BC,(MB_RXLEN)
+        LD      HL,(V_TAPLEN)
+        OR      A
+        SBC     HL,BC
+        LD      (V_TAPLEN),HL
+        POP     DE
+        LD      HL,MB_REPLY
+NG3:    LD      A,B
+        OR      C
+        JR      Z,NG4
+        LD      A,(V_SUM)
+        XOR     (HL)
+        LD      (V_SUM),A
+        LDI
+        JR      NG3
+NG4:    LD      BC,(V_TAPLEN)
+        JR      NGET
+
         DEFS    1000h-$,0FFh
